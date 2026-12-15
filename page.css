@@ -147,6 +147,26 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #license{font-size:12px;color:#897984;text-align:center;display:block;width:max-content;margin:25px auto 6px}
 #total,.caption small{color:#7b6974}
 #viewer.clean #statusBar{display:none}
+#filters{display:grid;gap:5px;padding:8px 10px;border:1px solid var(--line);border-radius:16px;background:#fffdfc;margin:-3px 0 12px}
+#filters>div{display:flex;align-items:center;gap:5px}
+#filters>div>span{color:#81737b;font-size:12px;margin:0 5px 0 2px;white-space:nowrap}
+#filters button{font-size:13px;white-space:nowrap;border-radius:11px;min-height:35px;padding:0 13px;color:#594653}
+#filters [aria-pressed=true]{color:#91244b;background:#f7e4e9;font-weight:600}
+.filterMeta{display:flex;align-items:center;font-size:12px;color:#84737e}
+.filterMeta:has(:not([hidden])){margin:-7px 2px 10px;min-height:27px}
+#resetFilters{margin-left:auto;color:var(--red);min-height:30px}
+.pose-note{display:block;color:#865066;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin:3px 3px 0}
+#strip button:has(span){height:76px;width:56px}
+#strip button:has(span) img{height:calc(100% - 19px)}
+#strip button span{display:block;background:#fffaf9;font-size:11px;line-height:19px;white-space:nowrap}
+#strip [aria-current=true] span{background:var(--red);color:white}
+@media(max-width:600px){
+ #filters{padding:7px 5px;gap:3px}
+ #filters>div{gap:1px;justify-content:space-between}
+ #filters>div>span{font-size:11px;margin:0 2px}
+ #filters button{font-size:clamp(11px,3.25vw,14px);padding:0 1.25vw;min-height:36px}
+}
+@media(max-width:359px){#filters button{padding:0 3px}#filters>div>span{margin:0 1px}.pose-note{font-size:11px}}
 @media(max-width:420px){.vtop{padding-left:7px;padding-right:7px;gap:3px}.circle{width:36px;height:36px}.heading strong{font-size:14px}#tools{gap:6px}#tools select,#tools button{padding:6px 9px}}
 @media(max-width:350px){#total{font-size:11px}#tools{gap:4px}.section{gap:4px}.section h2{font-size:18px}.circle{width:33px;height:33px}}
 .walk #downloadButton{padding:0 14px;border-radius:14px;color:var(--red);background:#f6e2e6;gap:5px}

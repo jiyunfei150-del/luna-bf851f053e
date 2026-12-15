@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob:;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
-<link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="page.css?v=facets1">
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -50,7 +50,7 @@
 </div>
 <div class="tools"><label><svg><use href="#glass"></use></svg><input type="search" placeholder="搜索角色名或拼音" id="q" aria-label="搜索图鉴" autocapitalize="off" autocomplete="off" enterkeyhint="search"></label><button id="roll" title="随机看一张" aria-label="随机看一张"><svg><use href="#shuffle"></use></svg></button></div>
 <div class="section"><h2 id="heading">角色图鉴</h2><span id="total"></span><button id="mode"></button></div>
-<div id="grid"></div>
+<div id="filters" hidden></div><div class="filterMeta"><span id="explain" hidden>* 造型按立绘编号推定</span><button id="resetFilters" hidden>清空条件</button></div><div id="grid"></div>
 <div id="empty" hidden><svg><use href="#emblem"></use></svg><h3></h3><p></p><button class="primary" id="clear">清空搜索</button></div>
 <button id="more" hidden></button>
 <a id="license" href="licenses.txt" target="_blank" rel="noreferrer">播放器许可</a>
@@ -79,6 +79,6 @@
 <p id="downloadNote"></p>
 </dialog>
 
-<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js"></script>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=facets1"></script>
 </body>
 </html>

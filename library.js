@@ -44,8 +44,10 @@ function runtime(){
  return engine;
 }
 const screen=$('screen'),bar=$('statusBar'),controls=$('tools'),modes=$('actions'),toggle=$('toggle');
-let context,renderer,model,frame=0,tickTime=0,nowAt=0,running=true,loading=null,preferMotion=true,stillJob;
+let context,renderer,model,frame=0,tickTime=0,nowAt=0,running=true,loading=null,stillJob;
+let motionLoad=null;
 function clearMovie(){
+ motionLoad?.abort();motionLoad=null;
  cancelAnimationFrame(frame);frame=0;tickTime=0;nowAt=0;
  if(model){model.atlas.dispose();model=null}
  controls.hidden=true;stage.dataset.mode='still';
@@ -138,7 +140,9 @@ async function motion(k,stamp,signal){
   const skeleton=reader.readSkeletonData(decoded.slice(cut));
   patchUV(skeleton);
   const acts=skeleton.animations.filter(a=>a.duration>0);
-  const active=Math.max(0,acts.findIndex(a=>a.name==='idle'));
+  const preferred=tab==='pose'?({click:'互动',zoom:'特写'})[actionFilter]:null;
+  const requested=preferred?acts.findIndex(a=>namesOf[a.name]===preferred):-1;
+  const active=requested>=0?requested:Math.max(0,acts.findIndex(a=>a.name==='idle'));
   model={atlas,body:new spine.Skeleton(skeleton),acts,pma:page.pma};atlas=null;
   modes.replaceChildren();acts.forEach((a,i)=>modes.add(new Option(namesOf[a.name]||a.name,String(i))));
   modes.value=String(active);modes.disabled=acts.length<=1;
@@ -150,27 +154,33 @@ async function motion(k,stamp,signal){
 }
 function position(){return (pos+1)+' / '+sequence.length+'　·　'}
 function caption(k){const r=rows[k];return position()+(r[8]?'无损':'高清')+' '+r[5].join(' × ')}
-function present(k,stamp,force){
+function present(k,stamp){
  const r=rows[k],playable=!!r[10]?.[3];
- const showMovie=playable&&(force??(preferMotion&&r[0]!=='art'));
  const abort=new AbortController();loading=abort;
  previewInto(photo,k,false,true);photo.alt=details[k].caption;
  $('subtitle').textContent=position()+'加载中';
- $('quality').textContent=showMovie?'看静图':playable?'动态播放':'高清静图';
+ $('quality').textContent=playable?'播放动态':'仅静图';
  $('quality').disabled=!playable;
- status(showMovie?'正在加载动态…':'正在打开大图…');
+ status('正在打开大图…');
  stillJob=imageURL(r[7],abort.signal).then(url=>{
   if(stamp!==token||abort.signal.aborted){URL.revokeObjectURL(url);return}
   originalURL=url;delete photo.dataset.asset;photo.src=url;
   $('save').href=url;$('save').download=r[1]+'.'+r[9];$('save').hidden=false;
   $('downloadButton').disabled=false;
   if(!model)$('subtitle').textContent=caption(k);
-  if(!showMovie)status('');return url;
+  if(!motionLoad)status('');return url;
  }).catch(()=>{if(stamp===token&&!abort.signal.aborted&&!model){status('大图读取失败，轻点这里重试');$('subtitle').textContent=position()+'预览'}});
- if(showMovie)motion(k,stamp,abort.signal);
  $('quality').onclick=()=>{
-  const start=!model&&$('quality').textContent!=='看静图';
-  preferMotion=start;reset();release();present(k,++token,start);
+  if(!playable||stamp!==token)return;
+  reset();
+  if(motionLoad){
+   clearMovie();$('quality').textContent='播放动态';
+   $('subtitle').textContent=originalURL?caption(k):position()+'预览';
+   status(originalURL?'':'正在打开大图…');return;
+  }
+  motionLoad=new AbortController();
+  $('quality').textContent='看静图';status('正在加载动态…');
+  motion(k,stamp,motionLoad.signal);
  };
 }
 bar.onclick=()=>{if(bar.textContent.includes('重试'))show()};
@@ -223,25 +233,92 @@ function go(t){tab=t;query.value='';render();window.scrollTo(0,0)}
 for(const [t,[name,ic]] of Object.entries(info)){
  const b=document.createElement('button');b.innerHTML=icon(ic)+'<span>'+name+'</span>';b.dataset.tab=t;b.onclick=()=>go(t);$('tabs').append(b)
 }
-function render(){
- const q=norm(query.value),group=tab==='pose'&&grouped;
- $('splash').hidden=tab!=='pose'||!!q;
- $('resume').hidden=!rows[recent];
- for(const b of $('tabs').children)b.setAttribute('aria-current',b.dataset.tab===tab);
- $('heading').textContent=tab==='pose'&&!group?'全部立绘':info[tab][2];
- $('mode').hidden=tab!=='pose';$('mode').textContent=group?'全部立绘 ›':'按角色看 ›';
- query.placeholder=tab==='scene'?'搜索剧情、活动或文件名':tab==='fav'?'搜索已收藏的图片':'搜索角色名或拼音';
- const matches=k=>!q||details[k].search.includes(q);
- if(group)faces=[...characters.values()].map(arr=>arr.filter(matches)).filter(a=>a.length);
- else faces=(tab==='fav'?[...likes].reverse():keys.filter(k=>rows[k][0]===tab)).filter(matches).map(k=>[k]);
- flat=faces.flat();count=0;disconnect(grid);grid.replaceChildren();
- $('total').textContent=(group?faces.length+' 位 · ':'')+flat.length+' 幅';
- $('empty').hidden=!!flat.length;$('roll').disabled=!flat.length;
- $('empty').querySelector('h3').textContent=q?'没有找到匹配的图片':'还没有收藏';
- $('empty').querySelector('p').textContent=q?'换个关键词，或试试其他分类。':'点一下画面右上角的爱心，就能收进这里。';
- $('clear').textContent=q?'清空搜索':'去看图鉴';
- addCards()
+const forms={all:'全部',base:'初始',eight:'8 星',ten:'丽人·10星',skin:'皮肤',other:'其他'};
+const actions={all:'全部',live:'可动',click:'互动',zoom:'特写',both:'两者都有',still:'仅静图'};
+let formFilter='all',actionFilter='all';
+const facet=k=>rows[k]?.[11];
+const formLabel=k=>{
+ const f=facet(k);
+ return f?forms[f.form]+(f.guess?'*':''):'';
+};
+const shortLabel=k=>formLabel(k).replace('丽人·10星','丽人').replace('8 星','8星');
+function supports(k,action){
+ const f=facet(k),live=!!rows[k][10]?.[3];
+ return action==='all'||(action==='live'?live:action==='still'?!live:
+  action==='both'?f?.click&&f?.zoom:f?.[action]);
 }
+function poseCaption(k){
+ const d=details[k];
+ return facet(k)?d.caption+' · '+formLabel(k):d.caption;
+}
+for(const arr of characters.values()){
+ const rank=k=>Object.keys(forms).indexOf(facet(k)?.form);
+ arr.sort((a,b)=>rank(a)-rank(b)||rows[a][2].localeCompare(rows[b][2])||
+   (details[b].version==='标准')-(details[a].version==='标准')||a.localeCompare(b));
+ for(const k of arr){
+  const f=facet(k);if(!f)continue;
+  details[k].search+=' '+norm([formLabel(k),f.form==='ten'?'丽人形态 十星 10星':f.form==='eight'?'八星':'',
+   f.form==='skin'?'时装 换装':'',f.click?'互动':'',f.zoom?'特写':'',supports(k,'live')?'动态 可动':'仅静图'].join(' '));
+ }
+}
+const panel=$('filters');
+function filterRow(title,type,options){
+ const line=document.createElement('div'),label=document.createElement('span');
+ line.setAttribute('role','group');line.setAttribute('aria-label',title);
+ label.textContent=title;line.append(label);
+ for(const [value,name] of Object.entries(options)){
+  const b=document.createElement('button');
+  b.textContent=name;b.dataset[type]=value;
+  b.onclick=()=>{
+   if(type==='form')formFilter=formFilter===value?'all':value;
+   else actionFilter=actionFilter===value?'all':value;
+   render();
+  };
+  line.append(b);
+ }
+ panel.append(line);
+}
+filterRow('造型','form',forms);filterRow('动作','action',actions);
+function resetFilters(){formFilter=actionFilter='all';query.value='';render()}
+function render(){
+ const pose=tab==='pose',group=pose&&grouped,filtered=pose&&(formFilter!=='all'||actionFilter!=='all');
+ const terms=query.value.trim().split(/\s+/).map(norm).filter(Boolean);
+ const active=filtered||terms.length>0;
+ $('splash').hidden=!pose||active;
+ panel.hidden=!pose;
+ for(const b of panel.querySelectorAll('button')){
+  b.setAttribute('aria-pressed',b.dataset.form===formFilter||b.dataset.action===actionFilter);
+ }
+ for(const b of $('tabs').children)b.setAttribute('aria-current',b.dataset.tab===tab);
+ $('heading').textContent=pose&&!group?'全部立绘':info[tab][2];
+ $('mode').hidden=!pose;$('mode').textContent=group?'全部立绘 ›':'按角色看 ›';
+ query.placeholder=tab==='scene'?'搜索剧情、活动或文件名':tab==='fav'?'搜索已收藏的图片':pose?'搜索角色、拼音或造型':'搜索角色名或拼音';
+ const matches=k=>terms.every(t=>details[k].search.includes(t))&&
+  (!pose||((formFilter==='all'||facet(k)?.form===formFilter)&&supports(k,actionFilter)));
+ if(group)faces=[...characters.values()].map(arr=>arr.filter(matches)).filter(a=>a.length);
+ else faces=(tab==='fav'?[...likes].reverse():pose?[...characters.values()].flat():keys.filter(k=>rows[k][0]===tab)).filter(matches).map(k=>[k]);
+ flat=faces.flat();count=0;disconnect(grid);disconnect(grid);grid.replaceChildren();
+ $('total').textContent=(group?faces.length+' 位 · ':'')+flat.length+' 幅';
+ $('resume').hidden=!rows[recent]||(active&&!flat.includes(recent));
+ $('explain').hidden=!pose||!flat.some(k=>facet(k)?.guess);
+ $('resetFilters').hidden=!active||!pose;
+ $('empty').hidden=!!flat.length;$('roll').disabled=!flat.length;
+ $('empty').querySelector('h3').textContent=active?'没有匹配的图片':'还没有收藏';
+ $('empty').querySelector('p').textContent=active?'试试更换造型、动作或关键词。':'点一下画面右上角的爱心，就能收进这里。';
+ $('clear').textContent=active?'清空条件':'去看图鉴';
+ addCards();
+}
+function describeCard(button,arr,group){
+ const k=arr[0],f=facet(k);if(!f)return;
+ const note=document.createElement('span');note.className='pose-note';
+ if(group){
+  note.textContent=[...new Set(arr.map(shortLabel))].join(' · ');
+ }else{
+  note.textContent=[formLabel(k),f.click?'互动':'',f.zoom?'特写':'',!f.click&&!f.zoom?(supports(k,'live')?'可动':'仅静图'):''].filter(Boolean).join('  /  ');
+ }
+ button.append(note);
+}
+$('resetFilters').onclick=resetFilters;
 
 function addCards(){
  const stop=Math.min(faces.length,count+24),group=tab==='pose'&&grouped;
@@ -252,15 +329,15 @@ function addCards(){
   a.innerHTML='<button class="card"><span class="tile"><img loading="lazy" alt=""></span><span class="caption"><b></b><small></small></span></button><button class="fave">'+icon('heart')+'</button>';
   previewInto(a.querySelector('img'),k);a.querySelector('b').textContent=group?d.char:d.caption;
   a.querySelector('small').textContent=group?arr.length+' 幅':d.version;
-  a.firstChild.onclick=()=>open(k,group?arr:flat);
+  describeCard(a.firstChild,arr,group);a.firstChild.onclick=()=>open(k,group?arr:flat);
   const f=a.lastChild;f.dataset.key=k;heart(f,k);f.onclick=()=>changeLike(k);grid.append(a)
  }
  $('more').hidden=count>=faces.length;$('more').textContent='查看更多　'+count+' / '+faces.length;
 }
-$('more').onclick=addCards;$('clear').onclick=()=>go(query.value?tab:'pose');
+$('more').onclick=addCards;$('clear').onclick=()=>tab==='fav'&&!query.value?go('pose'):resetFilters();
 $('mode').onclick=()=>{grouped=!grouped;render()};
 query.oninput=render;query.onkeydown=e=>{if(e.key==='Enter')query.blur()};
-$('resume').onclick=()=>open(recent,rows[recent][0]==='pose'&&grouped?characters.get(idOf(recent)):keys.filter(k=>rows[k][0]===rows[recent][0]));
+$('resume').onclick=()=>open(recent,flat.includes(recent)?(tab==='pose'&&grouped?faces.find(a=>a.includes(recent)):flat):rows[recent][0]==='pose'&&grouped?characters.get(idOf(recent)):keys.filter(k=>rows[k][0]===rows[recent][0]));
 $('roll').onclick=()=>{if(flat.length)open(flat[Math.floor(Math.random()*flat.length)],flat)};
 let token=0,originalURL='';
 function open(k,list){
@@ -270,7 +347,7 @@ function step(n){pos=(pos+n+sequence.length)%sequence.length;show()}
 function show(){
  current=recent=sequence[pos];cryptoWrite('recent',recent);$('resume').hidden=false;
  const k=current,d=details[k];reset();release();
- $('title').textContent=d.caption+(d.version?' · '+d.version:'');
+ $('title').textContent=poseCaption(k)+(d.version?' · '+d.version:'');
  present(k,++token);
  $('prev').disabled=$('next').disabled=sequence.length<2;heart($('love'),k);
  const strip=$('strip');disconnect(strip);strip.replaceChildren();
@@ -278,7 +355,12 @@ function show(){
  for(let i=start;i<Math.min(sequence.length,start+15);i++){
   const id=sequence[i],b=document.createElement('button'),img=new Image();
   previewInto(img,id);img.alt=details[id].caption+' '+details[id].version;b.setAttribute('aria-current',i===pos);
-  b.append(img);b.onclick=()=>{pos=i;show()};strip.append(b)
+  b.append(img);
+  if(facet(id)){
+   const label=document.createElement('span');label.textContent=shortLabel(id);b.append(label);
+   b.setAttribute('aria-label',poseCaption(id)+' · '+details[id].version);
+  }
+  b.onclick=()=>{pos=i;show()};strip.append(b)
  }
  const selected=strip.querySelector('[aria-current=true]');
  strip.scrollLeft=selected.offsetLeft-strip.offsetLeft-strip.clientWidth/2+selected.clientWidth/2;
@@ -395,7 +477,7 @@ render();
  let key;
  async function pull(id,signal){
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
-  const path=(id==='catalog'?'':'v/'+id[0]+'/')+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=facets1':'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});

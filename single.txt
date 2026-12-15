@@ -185,7 +185,8 @@ let z=1;
 function fallback(){cancelAnimationFrame(frame);controls.hidden=true;status('当前浏览器无法播放，请用支持 WebGL 的浏览器打开此文件。')}
 function status(text){bar.textContent=text;bar.hidden=!text}
 const screen=$('screen'),bar=$('statusBar'),controls=$('tools'),modes=$('actions'),toggle=$('toggle');
-let context,renderer,model,frame=0,tickTime=0,nowAt=0,running=true,loading=null,preferMotion=true,stillJob;
+let context,renderer,model,frame=0,tickTime=0,nowAt=0,running=true,loading=null,stillJob;
+let motionLoad=null;
 function play(v){running=v;toggle.textContent=v?'暂停':'继续';toggle.setAttribute('aria-label',v?'暂停播放':'继续播放');tickTime=0}
 function updatePose(m,t){
  m.body.setToSetupPose();m.action.apply(m.body,0,t,false,null,1,spine.MixBlend.setup,spine.MixDirection.mixIn);
