@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob:;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
-<link rel="stylesheet" href="page.css?v=motion4">
+<link rel="stylesheet" href="page.css?v=voice5">
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -79,14 +79,16 @@
 <p id="downloadNote"></p>
 </dialog>
 <dialog id="soundPanel" aria-labelledby="voiceTitle">
- <strong id="voiceTitle">本机配音</strong>
+ <strong id="voiceTitle">角色配音</strong>
  <p id="soundInfo" role="status"></p>
  <input type="file" id="sourcePick" hidden>
  <button id="sourceLabel">选择本机安装包</button>
+ <button id="rememberVoice" hidden>在这台设备保存配音</button>
+ <p id="cacheNote" role="status"></p>
  <div id="voiceSamples" aria-label="试听"></div>
  <div><button id="muteVoice">静音</button><button id="forgetVoice">断开</button><button id="closeSound">完成</button></div>
 </dialog>
 
-<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=motion4"></script>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=voice5"></script>
 </body>
 </html>

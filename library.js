@@ -1,5 +1,5 @@
 'use strict';
-function startLibrary(data,pull){
+function startLibrary(data,pull,deviceKey){
 const $=id=>document.getElementById(id),rows=data.rows,keys=Object.keys(rows),icon=i=>'<svg aria-hidden="true"><use href="#'+i+'"></use></svg>';
 const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('vault.bf851f053e.'+key))??def}catch{return def}};
 const save=(key,v)=>{try{localStorage.setItem('vault.bf851f053e.'+key,JSON.stringify(v));return true}catch{return false}};
@@ -251,7 +251,7 @@ async function motion(k,stamp,signal,requested){
  try{
   const f=facet(k);
   model={...hero,reference:rows[k][12]?.box,fit:rows[k][12]?.fit,parts:[],onChange:()=>{
-   layoutStage();syncSound();highlightAction();
+   layoutStage();syncSound(voiceKind(),true);highlightAction();
   }};
   modes.replaceChildren();
   hero.acts.forEach((a,i)=>{
@@ -319,6 +319,7 @@ function caption(k){const r=rows[k];return position()+(r[8]?'无损':'高清')+'
 function present(k,stamp){
  const r=rows[k],playable=!!r[10]?.[3];
  const abort=new AbortController();loading=abort;selectArt(k);
+ if(r[0]==='pose')syncSound('idle');
  previewInto(photo,k,false,true);photo.alt=details[k].caption;
  $('subtitle').textContent=position()+'加载中';
  $('quality').textContent=playable?'播放动态':'仅静图';
@@ -335,6 +336,7 @@ function present(k,stamp){
  const startTrack=name=>{
   if(!playable||stamp!==token)return;
   primeSound();reset();
+  if(name!=='idle')stopSound();
   if(model){pickTrack(name);return}
   if(motionLoad)clearMovie();
   motionLoad=new AbortController();
@@ -581,9 +583,59 @@ stage.onpointercancel=()=>{pointers.clear();press=pinch=null};
 stage.onwheel=e=>{e.preventDefault();zoom(z*Math.exp(-e.deltaY/575),e.clientX,e.clientY)};
 
 
-// File-backed audio. Only read the selected clip, never store the file or send audio.
+// User-selected media stays in the browser. Persist only the matching clips,
+// encrypted with a domain-separated key, never the full source file.
+let database;
+function openVoiceDB(){
+ if(!database)database=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('vault.bf851f053e.clips',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('audio');
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(Error('storage'));
+ }).catch(e=>{database=null;throw e});
+ return database;
+}
+async function voiceTx(mode,callback){
+ const db=await openVoiceDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('audio',mode);
+  tx.onabort=()=>reject(tx.error||Error('storage'));
+  const request=callback(tx.objectStore('audio'));
+  tx.oncomplete=()=>resolve(request?.result);
+ });
+}
+const voiceKey=id=>pack.index[id][2];
+const voiceVersion=()=>[pack.size,Object.keys(pack.index).length,voiceKey(Object.keys(pack.index)[0])].join(':');
+const cacheAuth=id=>new TextEncoder().encode(voiceVersion()+'-'+voiceKey(id));
+async function rememberSource(file,signal,progress){
+ const ids=Object.keys(pack.index),batch=16;
+ for(let i=0;i<ids.length;i+=batch){
+  if(signal.aborted)return;
+  const records=await Promise.all(ids.slice(i,i+batch).map(async id=>{
+   const bytes=await fileBytes(file,id);
+   const iv=crypto.getRandomValues(new Uint8Array(12)),additionalData=cacheAuth(id);
+   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData},deviceKey,bytes);
+   return [voiceKey(id),{iv,cipher}];
+  }));
+  if(signal.aborted)return;
+  await voiceTx('readwrite',s=>{
+   for(const [key,entry] of records)s.put(entry,key);
+   if(i+batch>=ids.length)s.put(voiceVersion(),'ready');
+  });
+  progress(Math.min(100,Math.floor(100*(i+batch)/ids.length)));
+ }
+}
+async function deviceBytes(id){
+ const record=await voiceTx('readonly',s=>s.get(voiceKey(id)));
+ if(!record)throw Error('storage');
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:record.iv,additionalData:cacheAuth(id)},deviceKey,record.cipher);
+ return new Uint8Array(bytes);
+}
+
+// On-demand playback from local files, opt-in encrypted storage or the keyed media catalog.
 const soundPanel=$('soundPanel'),sourcePick=$('sourcePick'),soundButton=$('sound');
-let soundFile=null,audio=null,voiceNode=null,soundGeneration=0,muted=false,phrase=0;
+let soundFile=null,audio=null,voiceNode=null,soundGeneration=0;
 const pack=data.voicePack;
 function inflateBlock(src,out){
  let i=0,j=0;
@@ -602,9 +654,13 @@ function inflateBlock(src,out){
  }
  if(j!==out.length)throw Error('block');
 }
-async function clipBank(file,id){
+async function fileBytes(file,id){
+ const [start,length]=pack.index[id];
+ return new Uint8Array(await file.slice(start,start+length).arrayBuffer());
+}
+async function clipBank(file,id){return unpackVoice(await fileBytes(file,id),id)}
+async function unpackVoice(bytes,id){
  const [start,length,digest,offset,...blocks]=pack.index[id];
- const bytes=new Uint8Array(await file.slice(start,start+length).arrayBuffer());
  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
  if([...hash.slice(0,12)].map(n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error('version');
  const total=blocks.reduce((s,n,i)=>s+(i%2?0:n),0);
@@ -695,23 +751,35 @@ async function decodeBank(b){
  if(format===15)return audio.decodeAudioData(vorbisStream(payload,channels,samples,rate,setup));
  throw Error('unsupported');
 }
+let muted=read('voiceMuted',false)===true,cacheReady=false,sourceVersion=0,saveJob=null;
+let lastKind='',voiceRequest=null,cacheNote='',readyCheck=null;
+const counters=new Map();
+function hasAudio(){return !!(soundFile||cacheReady||pack.remote)}
 function primeSound(){
- if(!soundFile||muted)return;
+ if(muted)return;
  try{
   audio??=new (window.AudioContext||window.webkitAudioContext)();
-  if(audio.state==='suspended')audio.resume().catch(()=>{});
+  if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
  }catch{soundButton.textContent='不支持音频'}
 }
 function stopSound(){
- soundGeneration++;
+ soundGeneration++;lastKind='';
+ voiceRequest?.abort();voiceRequest=null;
  if(voiceNode){voiceNode.onended=null;voiceNode.stop();voiceNode.disconnect();voiceNode=null}
  soundButton.dataset.playing='false';
 }
 function pauseSound(paused){
- if(!audio||!voiceNode)return;
+ if(!audio||(!voiceNode&&!voiceRequest))return;
  (paused?audio.suspend():audio.resume()).catch(()=>{});
 }
-function voiceList(kind){return facet(current)?.voice?.[kind]||[]}
+function voiceList(kind){
+ const own=facet(current)?.voice?.[kind];
+ if(own?.length)return own;
+ if(kind!=='idle'||!facet(current))return [];
+ // A costume with no greeting may borrow a greeting from the same character.
+ const alt=characters.get(idOf(current))?.find(k=>facet(k)?.voice?.idle?.length);
+ return facet(alt)?.voice?.idle||[];
+}
 function voiceKind(){
  const n=model?.action?.name;
  if(n==='click')return 'click';
@@ -720,56 +788,103 @@ function voiceKind(){
  return 'idle';
 }
 function refreshSound(){
- const any=Object.keys(facet(current)?.voice||{}).length>0;
- soundButton.textContent=!soundFile?'配音':!any?'无配音':muted?'已静音':'配音开';
- $('soundInfo').textContent=!soundFile?'选择本机的 10014 版安装包，无需安装。只在本机按需读取，不上传。关闭或刷新页面后需重新选择。':
-  !any?'当前造型未匹配到配音，可切换其他造型。':'已连接本机安装包。播放动态、互动或特写时，对应语音播放一次。';
- $('sourceLabel').textContent=soundFile?'更换安装包':'选择本机安装包';
- $('muteVoice').hidden=$('forgetVoice').hidden=!soundFile;
+ const any=voiceList('idle').length||Object.keys(facet(current)?.voice||{}).length;
+ soundButton.textContent=muted?'已静音':!hasAudio()?'配音':!any?'无配音':'配音开';
+ const source=soundFile?'已连接本机安装包。':cacheReady?'已连接本机配音。':pack.remote?'已连接加密配音。':'请选择 10014 版安装包，无需安装。仅在本机读取，不上传。';
+ $('soundInfo').textContent=source+(!any?'这个造型没有匹配的语音。':hasAudio()?'点开角色、切换造型或选择动作时，自动播放对应语音。':'');
+ $('sourceLabel').textContent=soundFile||cacheReady?'更换安装包':'选择本机安装包';
+ $('sourceLabel').hidden=!!pack.remote&&!soundFile&&!cacheReady;
+ $('rememberVoice').hidden=!soundFile||cacheReady||!!saveJob;
+ $('cacheNote').textContent=cacheNote||(!cacheReady&&soundFile?'可只保存匹配的配音，约 170 MB。保存后在同一浏览器重开不用再选文件。':'');
+ $('forgetVoice').hidden=!soundFile&&!cacheReady;
+ $('forgetVoice').textContent=cacheReady||saveJob?'移除本机配音':'断开';
  $('muteVoice').textContent=muted?'打开配音':'静音';
  $('voiceSamples').replaceChildren();
- if(soundFile)for(const [kind,title] of Object.entries({idle:'待机',click:'互动',item:'道具',zoom:'特写'})){
+ if(hasAudio())for(const [kind,title] of Object.entries({idle:'待机',click:'互动',item:'道具',zoom:'特写'})){
   if(!voiceList(kind).length)continue;
-  const b=document.createElement('button');b.textContent=title;b.onclick=()=>{muted=false;primeSound();refreshSound();syncSound(kind)};
+  const b=document.createElement('button');b.textContent=title;b.onclick=()=>{setMute(false);syncSound(kind)};
   $('voiceSamples').append(b);
  }
 }
-async function syncSound(kind=voiceKind()){
+function setMute(value){
+ muted=value;save('voiceMuted',muted);stopSound();refreshSound();
+}
+async function syncSound(kind=voiceKind(),startAction=false){
+ if(startAction&&kind==='idle'&&lastKind===kind)return;
  stopSound();const list=voiceList(kind);
- if(soundFile&&!muted)soundButton.textContent=list.length?'配音开':'无配音';
- if(!soundFile||muted||!list.length)return;
+ if(hasAudio()&&!muted)soundButton.textContent=list.length?'配音开':'无配音';
+ if(muted||!list.length||document.hidden)return;
+ const ticket=soundGeneration;
+ if(!hasAudio()&&!readyCheck)return;
  primeSound();if(!audio)return;
- const id=list[phrase++%list.length],ticket=soundGeneration;
+ if(!hasAudio())await readyCheck;
+ if(ticket!==soundGeneration||!hasAudio())return;
+ const sequenceKey=list[0],n=counters.get(sequenceKey)||0,id=list[n%list.length];
+ counters.set(sequenceKey,n+1);lastKind=kind;
+ const request=voiceRequest=new AbortController();
  try{
-  const bank=await clipBank(soundFile,id);
+  const bytes=soundFile?await fileBytes(soundFile,id):cacheReady?await deviceBytes(id):await pull(pack.remote[id],request.signal);
+  if(ticket!==soundGeneration)return;
+  const bank=await unpackVoice(bytes,id);
   if(ticket!==soundGeneration)return;
   const buffer=await decodeBank(bank);
-  if(ticket!==soundGeneration)return;
+  if(ticket!==soundGeneration||document.hidden)return;
   const node=audio.createBufferSource();node.buffer=buffer;node.connect(audio.destination);
   node.onended=()=>{node.disconnect();if(node===voiceNode){voiceNode=null;soundButton.dataset.playing='false'}};
   voiceNode=node;node.start();soundButton.dataset.playing='true';
+  if(audio.state!=='running')soundButton.textContent='点此发声';
  }catch(e){
   if(ticket!==soundGeneration)return;
-  soundButton.textContent='配音未播';
-  $('soundInfo').textContent=e.message==='version'?'安装包版本不匹配，请选择原来的 10014 版。':'这条语音无法解码，试试其他语音或使用新版 Chrome。';
- }
+  lastKind='';soundButton.textContent='配音未播';
+  $('soundInfo').textContent=e.message==='version'?'安装包版本不匹配，请选择原来的 10014 版。':'这条语音暂时无法播放，请重试。';
+ }finally{if(voiceRequest===request)voiceRequest=null}
 }
-soundButton.onclick=()=>{refreshSound();soundPanel.showModal()};
-$('sourceLabel').onclick=()=>sourcePick.click();
+soundButton.onclick=()=>{
+ if(soundButton.textContent==='点此发声'){primeSound();soundButton.textContent='配音开';return}
+ refreshSound();soundPanel.showModal();
+};
+$('sourceLabel').onclick=()=>{if(!muted)primeSound();sourcePick.click()};
 sourcePick.onchange=async()=>{
  const file=sourcePick.files?.[0];sourcePick.value='';if(!file)return;
- const ticket=++phrase;
+ const ticket=++sourceVersion;
  try{
   if(file.size!==pack.size)throw Error('version');
   await clipBank(file,Object.keys(pack.index)[0]);
-  if(ticket!==phrase)return;
-  stopSound();soundFile=file;muted=false;refreshSound();
+  if(ticket!==sourceVersion)return;
+  stopSound();soundFile=file;cacheNote='';refreshSound();syncSound();
  }catch{$('soundInfo').textContent='不是原来的 10014 版安装包，请重新选择。'}
 };
-$('muteVoice').onclick=()=>{muted=!muted;stopSound();refreshSound();if(!muted)syncSound()};
-$('forgetVoice').onclick=()=>{phrase++;stopSound();soundFile=null;refreshSound()};
+$('muteVoice').onclick=()=>{setMute(!muted);if(!muted)syncSound()};
+$('rememberVoice').onclick=async()=>{
+ if(!soundFile||saveJob||cacheReady)return;
+ const job=saveJob=new AbortController();
+ cacheNote='正在加密保存，请暂时不要关闭页面。';refreshSound();
+ try{
+  await rememberSource(soundFile,job.signal,p=>{
+   if(job.signal.aborted)return;
+   cacheNote='正在加密保存 '+p+'%';$('cacheNote').textContent=cacheNote;
+  });
+  if(job.signal.aborted)return;
+  cacheReady=true;soundFile=null;cacheNote='已保存在这台设备。清除网站数据后需要重新选择。';
+ }catch{
+  if(!job.signal.aborted){
+   cacheNote='浏览器存储不可用或空间不足。当前页面仍可播放。';
+   await voiceTx('readwrite',s=>s.clear()).catch(()=>{});
+  }
+ }finally{if(saveJob===job){saveJob=null;refreshSound()}}
+};
+$('forgetVoice').onclick=async()=>{
+ ++sourceVersion;stopSound();saveJob?.abort();saveJob=null;soundFile=null;cacheReady=false;
+ cacheNote='';refreshSound();
+ try{await voiceTx('readwrite',s=>s.clear())}
+ catch{cacheNote='已断开。如需移除缓存，请清除网站数据。';refreshSound()}
+};
 $('closeSound').onclick=()=>soundPanel.close();
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
+window.addEventListener('pagehide',stopSound);
+readyCheck=voiceTx('readonly',s=>s.get('ready')).then(v=>{
+ if(!sourceVersion&&v===voiceVersion()){cacheReady=true;if(viewer.open)refreshSound()}
+}).catch(()=>{}).finally(()=>{readyCheck=null});
 
 // One world-space view for the still, the player and all scenery layers.
 const board=document.createElement('div'),backdrop=document.createElement('div');
@@ -868,7 +983,7 @@ async function as64(bytes){
 }
 let codeBundle;
 async function playerText(){
- if(!codeBundle)codeBundle=fetch('single.txt?v=motion4',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
+ if(!codeBundle)codeBundle=fetch('single.txt?v=voice5',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
   if(!r.ok)throw Error('offline');return r.text()
  }).catch(e=>{codeBundle=null;throw e});
  return codeBundle;
@@ -920,7 +1035,7 @@ render();
  let key;
  async function pull(id,signal){
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
-  const path=id==='catalog'?'catalog.bin?v=motion4':'v/'+id[0]+'/'+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=voice5':'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});
@@ -932,12 +1047,14 @@ render();
  }
  try{
   msg.textContent='正在打开图鉴…';
+  const ikm=await crypto.subtle.importKey('raw',material,'HKDF',false,['deriveKey']);
+  const deviceKey=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('local-only'),info:te.encode('voice-cache-v1')},ikm,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   key=await crypto.subtle.importKey('raw',material,'AES-GCM',false,['decrypt']);material.fill(0);
   const data=JSON.parse(td.decode(fflate.gunzipSync(await pull('catalog'))));
   document.title=data.title+' · 随身图鉴';
   document.querySelector('h1').append(document.createTextNode(data.title));
   document.querySelector('.edition').prepend(document.createTextNode(data.subtitle));
-  startLibrary(data,pull);
+  startLibrary(data,pull,deviceKey);
   gate.remove();document.getElementById('library').hidden=false;
  }catch(e){
   msg.textContent=e.name==='OperationError'?'密钥不匹配，请使用完整的私人链接。':'暂时无法读取图鉴，请检查网络后重试。';

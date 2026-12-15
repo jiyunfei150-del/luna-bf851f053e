@@ -156,6 +156,10 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #soundPanel button{border-radius:13px;min-height:40px;padding:6px 12px;color:var(--red);background:#f6e2e6;font:inherit;font-size:14px}
 #soundPanel #sourceLabel{background:var(--red);color:white;width:100%}
 #soundPanel #closeSound{margin-left:auto}
+#soundPanel #rememberVoice{margin-top:10px;width:100%}
+#soundPanel #cacheNote:empty{display:none}
+#soundPanel #cacheNote{font-size:12px}
+#soundPanel{max-height:90dvh;overflow:auto}
 @media(max-width:400px){#viewOptions{gap:5px}#viewOptions select,#viewOptions button{padding:4px 8px;font-size:12px}}
 @media(max-width:340px){#viewOptions #scenes{width:96px}#viewOptions button{padding:4px 6px}}
 @media(max-height:550px){.foot #strip{display:none}#viewOptions{padding-bottom:1px}.foot{padding-top:3px}}
