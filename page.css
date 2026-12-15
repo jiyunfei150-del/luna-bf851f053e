@@ -130,6 +130,10 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #tools select,#tools button{font:inherit;background:white;border-radius:16px;border:1px solid var(--line);padding:6px 13px;color:var(--red);max-width:43vw;min-height:36px}
 #tools select{max-width:40vw}
 #tools button{min-width:62px}
+#tools #steady[aria-pressed=true]{background:var(--red);color:white}
+#tools:has(#steady:not([hidden])){gap:5px}
+#tools:has(#steady:not([hidden])) :is(select,button){min-width:0;padding:5px 9px;font-size:14px;white-space:nowrap}
+#tools:has(#steady:not([hidden])) #actions{max-width:30vw}
 #photo,#screen{will-change:transform}
 #stage{isolation:isolate}
 #board,#backdrop{position:absolute;inset:0;pointer-events:none}
@@ -141,7 +145,19 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #viewOptions{display:flex;align-items:center;justify-content:center;gap:9px;padding:0 6px 6px}
 #viewOptions select,#crop{border:1px solid var(--line);background:#fff;color:var(--red);border-radius:18px;min-height:34px;font:inherit;font-size:13px;padding:4px 12px}
 #scenes{width:148px;max-width:53vw}
-#crop[aria-pressed=true]{background:#f6e2e6}
+#backdrop .foreground{z-index:1}
+#backdrop img[hidden]{display:none}
+#viewOptions button{border:1px solid var(--line);background:#fff;color:var(--red);border-radius:18px;min-height:36px;font:inherit;font-size:13px;padding:4px 10px;white-space:nowrap}
+#viewOptions button[aria-pressed=true],#sound[data-playing=true]{background:var(--red);color:white}
+#viewOptions #scenes{width:135px;min-width:62px;flex-shrink:1}
+#soundPanel{margin:auto;padding:22px;width:min(92vw,380px);color:var(--ink);background:var(--paper);border:0;border-radius:18px}
+#soundPanel p{margin:12px 0;line-height:1.75;color:#775f69;font-size:14px}
+#soundPanel div{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#soundPanel button{border-radius:13px;min-height:40px;padding:6px 12px;color:var(--red);background:#f6e2e6;font:inherit;font-size:14px}
+#soundPanel #sourceLabel{background:var(--red);color:white;width:100%}
+#soundPanel #closeSound{margin-left:auto}
+@media(max-width:400px){#viewOptions{gap:5px}#viewOptions select,#viewOptions button{padding:4px 8px;font-size:12px}}
+@media(max-width:340px){#viewOptions #scenes{width:96px}#viewOptions button{padding:4px 6px}}
 @media(max-height:550px){.foot #strip{display:none}#viewOptions{padding-bottom:1px}.foot{padding-top:3px}}
 #stage[data-mode=movie]{background:radial-gradient(ellipse,#fffdf5,#efdee1 92%)}
 #stage[data-mode=movie] #photo{visibility:hidden}

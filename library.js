@@ -47,10 +47,10 @@ const screen=$('screen'),bar=$('statusBar'),controls=$('tools'),modes=$('actions
 let context,renderer,model,frame=0,tickTime=0,nowAt=0,running=true,loading=null,stillJob;
 let motionLoad=null;
 function clearMovie(){
- motionLoad?.abort();motionLoad=null;
+ stopSound();clearParts(model);motionLoad?.abort();motionLoad=null;
  cancelAnimationFrame(frame);frame=0;tickTime=0;nowAt=0;
  if(model){model.atlas.dispose();model=null}
- controls.hidden=true;stage.dataset.mode='still';
+ controls.hidden=true;stage.dataset.mode='still';highlightAction();
 }
 function release(){
  $('downloadButton').disabled=true;
@@ -62,23 +62,100 @@ function release(){
 function status(text){bar.textContent=text;bar.hidden=!text}
 function play(v){running=v;toggle.textContent=v?'暂停':'继续';toggle.setAttribute('aria-label',v?'暂停播放':'继续播放');tickTime=0}
 function updatePose(m,t){
- m.body.setToSetupPose();m.action.apply(m.body,0,t,false,null,1,spine.MixBlend.setup,spine.MixDirection.mixIn);
+ m.body.setToSetupPose();m.action?.apply(m.body,0,t,false,null,1,spine.MixBlend.setup,spine.MixDirection.mixIn);
  m.body.updateWorldTransform();
 }
-function framing(box,w,h,head,close,scene){
- let [cx,cy,bw,bh]=box;
- let scale=Math.min(w/bw,h/bh)*.955;
- if(close){
-  // Many closeUp tracks reuse idle poses; use a separate camera.
-  scale*=head?2.22:1.8;
-  const [fx,fy]=head||[cx,cy+bh*.21];
-  cx=fx;cy=fy-Math.min(.14*h/scale,.17*bh);
- }else if(scene)scale*=.9;
- return {cx,cy,scale};
+function framing(box,w,h){
+ const [cx,cy,bw,bh]=box;
+ return {cx,cy,scale:Math.min(w/bw,h/bh)*.965};
+}
+// Track 2 already contains camera keys. Fitting a union of every pose
+// also includes the full-screen transition cards, sometimes 8x the viewport.
+function cameraBone(clip){
+ if(clip?.name!=='playItem2')return null;
+ let index=Infinity;
+ for(const t of clip.timelines){
+  if(!(t instanceof spine.ScaleTimeline)||t.boneIndex>=Math.min(index,9))continue;
+  for(let i=1;i<t.frames.length;i+=3)if(t.frames[i]>1.22){index=t.boneIndex;break}
+ }
+ return Number.isFinite(index)?index:null;
+}
+const identity=[1,0,0,1,0,0];
+const matrix=b=>[b.a,b.b,b.c,b.d,b.worldX,b.worldY];
+function inverse([a,b,c,d,x,y]){
+ const det=a*d-b*c;
+ if(!Number.isFinite(det)||Math.abs(det)<1e-7)return identity;
+ return [d/det,-b/det,-c/det,a/det,(b*y-d*x)/det,(c*x-a*y)/det];
+}
+function compose([a,b,c,d,x,y],[e,f,g,h,u,v]){
+ return [a*e+b*g,a*f+b*h,c*e+d*g,c*f+d*h,a*u+b*v+x,c*u+d*v+y];
+}
+function moveWorld(body,tr){
+ if(tr.every((n,i)=>Math.abs(n-identity[i])<.00001))return;
+ for(const b of body.bones)[b.a,b.b,b.c,b.d,b.worldX,b.worldY]=compose(tr,matrix(b));
+}
+function getBase(part,bone){
+ const previous=part.action;
+ part.action=part.acts.find(a=>a.name==='idle');
+ updatePose(part,0);part.action=previous;
+ return inverse(matrix(bone));
+}
+function cameraStep(m){
+ if(!m.camBone)return;
+ const delta=compose(matrix(m.camBone),m.baseInverse);
+ if(m.steady)moveWorld(m.body,inverse(delta));
+ m.viewDelta=m.steady?identity:delta;
+}
+function scenePose(p,m,time){
+ const match=p.acts.find(a=>a.name===m.action.name);
+ const idle=p.acts.find(a=>a.name==='idle');
+ p.action=match||idle||p.acts[0];
+ if(m.camBone&&p.cameraFor!==m.camBone){
+  const index=cameraBone(match);
+  p.shared=index!==null?p.body.bones[index]:p.body.findBone(m.camBone.data.name);
+  p.baseInverse=p.shared?getBase(p,p.shared):identity;p.cameraFor=m.camBone;
+ }
+ // The last key can precede the end of the character track. Hold it;
+ // stretching the scene to fit moves every preceding key out of sync.
+ const t=match?Math.min(time,match.duration):idle?time%idle.duration:0;
+ updatePose(p,t);
+ if(m.camBone){
+  const actual=p.shared?compose(matrix(p.shared),p.baseInverse):identity;
+  moveWorld(p.body,compose(m.viewDelta,inverse(actual)));
+ }
+}
+function drawPart(p){
+ scenePose(p,model,nowAt);
+ renderer.drawSkeleton(p.body,p.pma);
+}
+function viewBox(m){
+ if(m.camBone&&!m.steady)return [0,0,900,1400];
+ return m.sceneBox||m.box;
+}
+function stableView(){
+ if(!model?.camBone)return;
+ model.steady=!model.steady;tickTime=0;
+ $('steady').textContent=model.steady?'随镜':'稳镜';
+ $('steady').setAttribute('aria-pressed',String(model.steady));
 }
 function chooseAction(n){
  const m=model;
  m.action=m.acts[n]||m.acts[0];nowAt=0;play(true);
+ const index=cameraBone(m.action);
+ m.camBone=index===null?null:m.body.bones[index];
+ const stable=$('steady');
+ if(stable){
+  stable.hidden=!m.camBone;
+  stable.onclick=stableView;
+  stable.textContent=m.steady?'随镜':'稳镜';
+  stable.setAttribute('aria-pressed',String(!!m.steady));
+ }
+ if(m.camBone){
+  m.baseInverse=getBase(m,m.camBone);
+  const bounds=m.body.getBoundsRect();
+  m.box=m.fit||m.reference||[bounds.x+bounds.width/2,bounds.y+bounds.height/2,bounds.width,bounds.height];
+  if(m.onChange)m.onChange();return;
+ }
  let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
  for(let i=0;i<8;i++){
   updatePose(m,m.action.duration*i/8);const r=m.body.getBoundsRect();
@@ -87,8 +164,7 @@ function chooseAction(n){
  }
  if(!(top>bottom&&right>left))throw Error('bounds');
  m.box=[(left+right)/2,(top+bottom)/2,right-left,top-bottom];
- m.close=m.action.name==='closeUp'||m.action.name==='coseUp';
- if(m.fit&&(m.close||m.action.name==='idle'))m.box=m.fit;
+ if(m.fit&&m.action.name==='idle')m.box=m.fit;
  if(m.onChange)m.onChange();
 }
 function paint(t){
@@ -101,11 +177,16 @@ function paint(t){
    const W=Math.round(w*dpr),H=Math.round(h*dpr),changed=screen.width!==W||screen.height!==H;
    if(changed){screen.width=W;screen.height=H}
    if(running||changed||!tickTime){
-    const {cx,cy,scale}=framing(model.box,w,h,model.head,model.close,model.scene);
+    const {cx,cy,scale}=framing(viewBox(model),w,h);
     const cam=renderer.camera;cam.position.set(cx,cy,0);cam.setViewport(w/scale,h/scale);
     const gl=context.gl;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-    updatePose(model,nowAt);
-    renderer.begin();try{renderer.drawSkeleton(model.body,model.pma)}finally{renderer.end()}
+    updatePose(model,nowAt);cameraStep(model);
+    renderer.begin();
+    try{
+     for(const p of model.parts||[])if(!p.front)drawPart(p);
+     renderer.drawSkeleton(model.body,model.pma);
+     for(const p of model.parts||[])if(p.front)drawPart(p);
+    }finally{renderer.end()}
    }
    tickTime=t;
   }else tickTime=0;
@@ -134,38 +215,104 @@ function patchUV(data){
   if(r.degrees===270)a.uvs.set([u,v,U,v,U,V,u,V]);
  }
 }
-const namesOf={idle:'待机',click:'互动',closeUp:'特写',coseUp:'特写',playItem:'动作一',playltem:'动作一',playItem2:'动作二',playItem3:'动作三',idle_shield:'防护',idle_shield2:'防护二',playItem_beiyong:'备用动作',calm:'静候',clam:'静候'};
-async function motion(k,stamp,signal){
- const [id,cut,pageKey]=rows[k][10],same=rows[k][7]===rows[pageKey][7];let atlas,url;
+function pageTexture(img,page){
+ const tex=new spine.GLTexture(context,img);
  try{
-  const [packed,src]=await Promise.all([pull(id,signal),same?stillJob:imageURL(rows[pageKey][7],signal),runtime()]);
-  url=src;if(stamp!==token||signal.aborted)return;
-  const decoded=fflate.gunzipSync(packed),img=new Image();img.src=url;await img.decode();
-  if(stamp!==token||signal.aborted)return;
+  // Codec colour bleed into transparent texels is additive when blending
+  // premultiplied pages. Keep the original alpha and already-valid RGB.
+  if(page.pma){
+   const gl=context.gl,c=document.createElement('canvas');
+   c.width=img.width;c.height=Math.min(192,img.height);
+   const ctx=c.getContext('2d',{willReadFrequently:true});ctx.globalCompositeOperation='copy';
+   tex.bind();gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+   for(let y=0;y<img.height;y+=c.height){
+    const h=Math.min(c.height,img.height-y);
+    ctx.drawImage(img,0,y,img.width,h,0,0,img.width,h);
+    const p=ctx.getImageData(0,0,img.width,h).data;
+    for(let i=0;i<p.length;i+=4){
+     const a=p[i+3];if(a===255)continue;
+     p[i]=Math.min(p[i],a);p[i+1]=Math.min(p[i+1],a);p[i+2]=Math.min(p[i+2],a);
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,img.width,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(p.buffer));
+   }
+   c.width=c.height=1;
+  }
+  tex.getImage=()=>({width:page.width,height:page.height});page.setTexture(tex);
+ }catch(e){tex.dispose();throw e}
+}
+const namesOf={idle:'待机',click:'互动',closeUp:'姿态',coseUp:'姿态',playItem:'道具动作',playltem:'道具动作',playItem2:'动作二',playItem3:'动作三',idle_shield:'防护',idle_shield2:'防护二',playItem_beiyong:'备用动作',calm:'静候',clam:'静候'};
+function actionLabel(a,track,guess){
+ return track&&a.name===track?'特写'+(guess?'*':''):namesOf[a.name]||a.name;
+}
+async function motion(k,stamp,signal,requested){
+ const hero=await loadLayer(k,signal).catch(()=>null);
+ if(signal.aborted||stamp!==token){hero?.atlas.dispose();return}
+ if(!hero){fallback();return}
+ try{
+  const f=facet(k);
+  model={...hero,reference:rows[k][12]?.box,fit:rows[k][12]?.fit,parts:[],onChange:()=>{
+   layoutStage();syncSound();highlightAction();
+  }};
+  modes.replaceChildren();
+  hero.acts.forEach((a,i)=>{
+   const option=new Option(actionLabel(a,f?.track,f?.inferred),String(i));
+   option.dataset.track=a.name;modes.add(option);
+  });
+  modes.disabled=hero.acts.length<=1;
+  pickTrack(requested||'idle');
+  stage.dataset.mode='movie';controls.hidden=false;
+  $('quality').textContent='看静图';$('subtitle').textContent=position()+'动态 · '+hero.acts.length+' 个动作';
+  status('');layoutStage();paint(performance.now());loadSceneParts();
+ }catch{fallback()}
+}
+async function loadLayer(k,signal){
+ const [id,cut,pageKey]=rows[k][10];
+ let atlas,url;
+ try{
+  const [packed,tex]=await Promise.all([pull(id,signal),pull(rows[pageKey][7],signal),runtime()]);
+  if(signal.aborted)return;
+  const decoded=fflate.gunzipSync(packed),img=new Image();
+  url=URL.createObjectURL(new Blob([tex],{type:imageType(tex)}));img.src=url;await img.decode();
+  if(signal.aborted)return;
   initGL();
   if(Math.max(img.width,img.height)>context.gl.getParameter(context.gl.MAX_TEXTURE_SIZE))throw Error('size');
   atlas=new spine.TextureAtlas(new TextDecoder().decode(decoded.subarray(0,cut)));
-  const page=atlas.pages[0];
-  const tex=new spine.GLTexture(context,img);
-  // The source atlas may use authoring coordinates at twice the packaged resolution.
-  tex.getImage=()=>({width:page.width,height:page.height});
-  page.setTexture(tex);
+  const page=atlas.pages[0];pageTexture(img,page);
   const reader=new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas));
-  const skeleton=reader.readSkeletonData(decoded.slice(cut));
-  patchUV(skeleton);
+  const skeleton=reader.readSkeletonData(decoded.slice(cut));patchUV(skeleton);
   const acts=skeleton.animations.filter(a=>a.duration>0);
-  const preferred=stillClose?'特写':tab==='pose'&&actionFilter==='click'?'互动':null;
-  const requested=preferred?acts.findIndex(a=>namesOf[a.name]===preferred):-1;
-  const active=requested>=0?requested:Math.max(0,acts.findIndex(a=>a.name==='idle'));
-  model={atlas,body:new spine.Skeleton(skeleton),acts,pma:page.pma,head:rows[k][12]?.head,fit:rows[k][12]?.fit,
-   onChange:()=>{stillClose=model.close;layoutStage()}};atlas=null;
-  modes.replaceChildren();acts.forEach((a,i)=>modes.add(new Option(namesOf[a.name]||a.name,String(i))));
-  modes.value=String(active);modes.disabled=acts.length<=1;
-  chooseAction(active);stage.dataset.mode='movie';controls.hidden=false;
-  $('quality').textContent='看静图';$('subtitle').textContent=position()+'动态 · '+acts.length+' 个动作';
-  status('');paint(performance.now());
- }catch(e){if(stamp===token&&!signal.aborted)fallback()}
- finally{if(!same&&url)URL.revokeObjectURL(url);atlas?.dispose()}
+  const part={id:k,atlas,body:new spine.Skeleton(skeleton),acts,pma:page.pma};
+  atlas=null;return part;
+ }finally{if(url)URL.revokeObjectURL(url);atlas?.dispose()}
+}
+function pickTrack(name){
+ if(!model)return;
+ let i=model.acts.findIndex(a=>a.name===name);
+ if(i<0)i=Math.max(0,model.acts.findIndex(a=>a.name==='idle'));
+ modes.value=String(i);chooseAction(i);
+}
+function clearParts(m){
+ m?.sceneRequest?.abort();
+ for(const p of m?.parts||[])p.atlas.dispose();
+ if(m)m.parts=[];
+ backdrop.querySelectorAll('img').forEach(im=>im.hidden=false);
+}
+async function loadSceneParts(){
+ const m=model;clearParts(m);
+ if(!m||!isOriginal()||!rows[current]?.[12]?.bg)return;
+ const request=m.sceneRequest=new AbortController(),signal=request.signal;
+ const layers=rows[current][12].bg;
+ const parts=await Promise.all(layers.map(id=>loadLayer(id,signal).catch(()=>null)));
+ if(signal.aborted||m!==model||parts.some(p=>!p)){for(const p of parts)p?.atlas.dispose();return}
+ for(const p of parts)p.front=p.id===rows[current][12].front;
+ m.parts=parts;tickTime=0;
+ backdrop.querySelectorAll('img').forEach(im=>im.hidden=true);
+ layoutStage();
+}
+function highlightAction(){
+ const track=model?.action?.name;
+ $('interact').setAttribute('aria-pressed',String(track==='click'));
+ $('crop').setAttribute('aria-pressed',String(!!track&&track===facet(current)?.track));
 }
 function position(){return (pos+1)+' / '+sequence.length+'　·　'}
 function caption(k){const r=rows[k];return position()+(r[8]?'无损':'高清')+' '+r[5].join(' × ')}
@@ -185,6 +332,17 @@ function present(k,stamp){
   if(!model)$('subtitle').textContent=caption(k);
   if(!motionLoad)status('');return url;
  }).catch(()=>{if(stamp===token&&!abort.signal.aborted&&!model){status('大图读取失败，轻点这里重试');$('subtitle').textContent=position()+'预览'}});
+ const startTrack=name=>{
+  if(!playable||stamp!==token)return;
+  primeSound();reset();
+  if(model){pickTrack(name);return}
+  if(motionLoad)clearMovie();
+  motionLoad=new AbortController();
+  $('quality').textContent='看静图';status('正在加载动态…');
+  motion(k,stamp,motionLoad.signal,name);
+ };
+ $('interact').onclick=()=>startTrack('click');
+ $('crop').onclick=()=>startTrack(facet(k)?.track);
  $('quality').onclick=()=>{
   if(!playable||stamp!==token)return;
   reset();
@@ -193,14 +351,13 @@ function present(k,stamp){
    $('subtitle').textContent=originalURL?caption(k):position()+'预览';
    status(originalURL?'':'正在打开大图…');return;
   }
-  motionLoad=new AbortController();
-  $('quality').textContent='看静图';status('正在加载动态…');
-  motion(k,stamp,motionLoad.signal);
+  const choice=tab==='pose'?actionFilter:'';
+  startTrack(choice==='zoom'?facet(k)?.track:choice==='click'?'click':'idle');
  };
 }
 bar.onclick=()=>{if(bar.textContent.includes('重试'))show()};
-toggle.onclick=()=>play(!running);
-modes.onchange=()=>{if(model)try{reset();chooseAction(+modes.value)}catch{fallback()}};
+toggle.onclick=()=>{play(!running);pauseSound(!running)};
+modes.onchange=()=>{if(model)try{primeSound();reset();chooseAction(+modes.value)}catch{fallback()}};
 screen.addEventListener('webglcontextlost',e=>{e.preventDefault();if(model)fallback()});
 $('lock').onclick=()=>location.replace(location.pathname);
 
@@ -315,7 +472,7 @@ function render(){
  flat=faces.flat();count=0;disconnect(grid);disconnect(grid);grid.replaceChildren();
  $('total').textContent=(group?faces.length+' 位 · ':'')+flat.length+' 幅';
  $('resume').hidden=!rows[recent]||(active&&!flat.includes(recent));
- $('explain').hidden=!pose||!flat.some(k=>facet(k)?.guess);
+ $('explain').hidden=!pose||!flat.some(k=>facet(k)?.guess||facet(k)?.inferred);
  $('resetFilters').hidden=!active||!pose;
  $('empty').hidden=!!flat.length;$('roll').disabled=!flat.length;
  $('empty').querySelector('h3').textContent=active?'没有匹配的图片':'还没有收藏';
@@ -329,7 +486,7 @@ function describeCard(button,arr,group){
  if(group){
   note.textContent=[...new Set(arr.map(shortLabel))].join(' · ');
  }else{
-  note.textContent=[formLabel(k),f.click?'互动':'',f.zoom?'特写':'',!f.click&&!f.zoom?(supports(k,'live')?'可动':'仅静图'):''].filter(Boolean).join('  /  ');
+  note.textContent=[formLabel(k),f.click?'互动':'',f.zoom?(f.inferred?'特写*':'特写'):'',!f.click&&!f.zoom?(supports(k,'live')?'可动':'仅静图'):''].filter(Boolean).join('  /  ');
  }
  button.append(note);
 }
@@ -385,7 +542,7 @@ $('love').onclick=()=>changeLike(current);
 $('exit').onclick=()=>viewer.close();
 viewer.onclose=()=>{token++;release();$('photo').removeAttribute('src');disconnect($('strip'));$('strip').replaceChildren();viewer.classList.remove('clean');if(dirty){dirty=false;render()}};
 $('focus').onclick=$('restore').onclick=()=>{viewer.classList.toggle('clean');reset()};
-window.addEventListener('keydown',e=>{if(viewer.open&&!sheet.open){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
+window.addEventListener('keydown',e=>{if(viewer.open&&!sheet.open&&!soundPanel.open){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
 let z=1,x=0,y=0,press=null,lastTap=0,pinch=null;
 const stage=$('stage'),photo=$('photo'),pointers=new Map();
 function apply(){
@@ -424,12 +581,205 @@ stage.onpointercancel=()=>{pointers.clear();press=pinch=null};
 stage.onwheel=e=>{e.preventDefault();zoom(z*Math.exp(-e.deltaY/575),e.clientX,e.clientY)};
 
 
+// File-backed audio. Only read the selected clip, never store the file or send audio.
+const soundPanel=$('soundPanel'),sourcePick=$('sourcePick'),soundButton=$('sound');
+let soundFile=null,audio=null,voiceNode=null,soundGeneration=0,muted=false,phrase=0;
+const pack=data.voicePack;
+function inflateBlock(src,out){
+ let i=0,j=0;
+ const length=base=>{
+  if(base===15){let extra;do{if(i>=src.length)throw Error('length');extra=src[i++];base+=extra}while(extra===255)}
+  return base;
+ };
+ while(i<src.length){
+  const head=src[i++],n=length(head>>>4);
+  if(i+n>src.length||j+n>out.length)throw Error('literal');
+  out.set(src.subarray(i,i+n),j);i+=n;j+=n;
+  if(i===src.length)break;
+  const d=src[i++]|src[i++]<<8,m=length(head&15)+4;
+  if(!d||d>j||j+m>out.length)throw Error('distance');
+  for(let k=0;k<m;k++){out[j]=out[j-d];j++}
+ }
+ if(j!==out.length)throw Error('block');
+}
+async function clipBank(file,id){
+ const [start,length,digest,offset,...blocks]=pack.index[id];
+ const bytes=new Uint8Array(await file.slice(start,start+length).arrayBuffer());
+ const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ if([...hash.slice(0,12)].map(n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error('version');
+ const total=blocks.reduce((s,n,i)=>s+(i%2?0:n),0);
+ if(total>16*1024*1024)throw Error('size');
+ const body=new Uint8Array(total);
+ for(let i=0,src=0,dest=0;i<blocks.length;i+=2){
+  const n=blocks[i],p=blocks[i+1]||n,chunk=bytes.subarray(src,src+p);
+  if(blocks[i+1])inflateBlock(chunk,body.subarray(dest,dest+n));else body.set(chunk,dest);
+  src+=p;dest+=n;
+ }
+ return body.subarray(offset);
+}
+const steps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+function readIma(payload,channels,samples,rate){
+ const out=audio.createBuffer(channels,samples,rate),v=new DataView(payload.buffer,payload.byteOffset,payload.length);
+ const delta=[-1,-1,-1,-1,2,4,6,8];
+ for(let ch=0;ch<channels;ch++){
+  const channel=out.getChannelData(ch);
+  for(let i=0,base=0;i<samples;i+=64,base+=36*channels){
+   const offset=base+4*ch;
+   let sample=v.getInt16(offset,true),idx=Math.min(v.getUint8(offset+2),88);
+   channel[i]=sample/32768;
+   for(let j=0;j<63&&i+j+1<samples;j++){
+    const n=(payload[offset+4*channels*(1+(j>>3))+((j>>1)&3)]>>((j&1)*4))&15;
+    const s=steps[idx],diff=(s>>3)+((n&4)?s:0)+((n&2)?s>>1:0)+((n&1)?s>>2:0);
+    sample=Math.max(-32768,Math.min(32767,sample+(n&8?-diff:diff)));
+    idx=Math.max(0,Math.min(88,idx+delta[n&7]));channel[i+j+1]=sample/32768;
+   }
+  }
+ }
+ return out;
+}
+const oggCrc=Uint32Array.from({length:256},(_,i)=>{
+ let n=i<<24;for(let j=0;j<8;j++)n=(n<<1)^((n>>>31)*0x04c11db7);return n;
+});
+function vorbisStream(payload,channels,samples,rate,setup){
+ const pages=[],code=pack.codec[setup.toString(16)];
+ if(!code)throw Error('codec');
+ const magic=[118,111,114,98,105,115];
+ const add=(parts,granule,flags)=>{
+  const laces=[];
+  let size=0;
+  for(const p of parts){size+=p.length;let n=p.length;while(n>=255){laces.push(255);n-=255}laces.push(n)}
+  if(laces.length>255)throw Error('page');
+  const b=new Uint8Array(27+laces.length+size),v=new DataView(b.buffer);
+  b.set([79,103,103,83,0,flags]);v.setUint32(6,granule,true);v.setUint32(14,1,true);
+  v.setUint32(18,pages.length,true);b[26]=laces.length;b.set(laces,27);
+  let pos=27+laces.length;
+  for(const p of parts){b.set(p,pos);pos+=p.length}
+  let crc=0;for(const n of b)crc=(crc<<8)^oggCrc[(crc>>>24)^n];
+  v.setUint32(22,crc,true);pages.push(b);
+ };
+ const ident=new Uint8Array(30);ident.set([1,...magic]);ident[11]=channels;
+ new DataView(ident.buffer).setUint32(12,rate,true);ident[28]=0xb8;ident[29]=1;
+ add([ident],0,2);
+ add([new Uint8Array([3,...magic,0,0,0,0,0,0,0,0,1]),Uint8Array.from(atob(code),s=>s.charCodeAt(0))],0,0);
+ let parts=[],granule=0,last=0,laces=0;
+ for(let i=0;i+2<=payload.length;){
+  const n=payload[i]+256*payload[i+1];i+=2;
+  if(!n||n===65535)break;
+  if(n>payload.length-i)throw Error('packet');
+  const part=payload.subarray(i,i+n);i+=n;
+  const count=1+Math.floor(n/255);
+  if(laces+count>240){add(parts,Math.min(granule,samples),0);parts=[];laces=0}
+  const block=part[0]&2?2048:256;
+  if(last)granule+=(last+block)/4;
+  last=block;parts.push(part);laces+=count;
+ }
+ if(!parts.length)throw Error('empty');
+ add(parts,samples,4);
+ const bytes=new Uint8Array(pages.reduce((s,b)=>s+b.length,0));
+ let pos=0;for(const b of pages){bytes.set(b,pos);pos+=b.length}
+ return bytes.buffer;
+}
+async function decodeBank(b){
+ const v=new DataView(b.buffer,b.byteOffset,b.length),u=i=>v.getUint32(i,true);
+ if(u(0)!==0x35425346||u(4)!==1||u(8)!==1)throw Error('format');
+ const dataStart=60+u(12)+u(16),samples=u(64)>>>2,format=u(24);
+ let channels=1+((b[60]>>5)&3),rate=[4000,8000,11000,11025,16000,22050,24000,32000,44100,48000,96000][b[60]>>1&15],setup;
+ if(b[60]&1)for(let i=68;i<dataStart;){
+  const x=u(i),type=x>>>25;i+=4;
+  if(type===1)channels=b[i];if(type===2)rate=u(i);if(type===11)setup=u(i);
+  if(!(x&1))break;i+=(x>>>1)&0xffffff;
+ }
+ if(channels>2||!rate||!samples||samples>rate*180)throw Error('duration');
+ const payload=b.subarray(dataStart,dataStart+u(20));
+ if(format===7)return readIma(payload,channels,samples,rate);
+ if(format===15)return audio.decodeAudioData(vorbisStream(payload,channels,samples,rate,setup));
+ throw Error('unsupported');
+}
+function primeSound(){
+ if(!soundFile||muted)return;
+ try{
+  audio??=new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==='suspended')audio.resume().catch(()=>{});
+ }catch{soundButton.textContent='不支持音频'}
+}
+function stopSound(){
+ soundGeneration++;
+ if(voiceNode){voiceNode.onended=null;voiceNode.stop();voiceNode.disconnect();voiceNode=null}
+ soundButton.dataset.playing='false';
+}
+function pauseSound(paused){
+ if(!audio||!voiceNode)return;
+ (paused?audio.suspend():audio.resume()).catch(()=>{});
+}
+function voiceList(kind){return facet(current)?.voice?.[kind]||[]}
+function voiceKind(){
+ const n=model?.action?.name;
+ if(n==='click')return 'click';
+ if(n&&n===facet(current)?.track)return 'zoom';
+ if(/^play/i.test(n))return 'item';
+ return 'idle';
+}
+function refreshSound(){
+ const any=Object.keys(facet(current)?.voice||{}).length>0;
+ soundButton.textContent=!soundFile?'配音':!any?'无配音':muted?'已静音':'配音开';
+ $('soundInfo').textContent=!soundFile?'选择本机的 10014 版安装包，无需安装。只在本机按需读取，不上传。关闭或刷新页面后需重新选择。':
+  !any?'当前造型未匹配到配音，可切换其他造型。':'已连接本机安装包。播放动态、互动或特写时，对应语音播放一次。';
+ $('sourceLabel').textContent=soundFile?'更换安装包':'选择本机安装包';
+ $('muteVoice').hidden=$('forgetVoice').hidden=!soundFile;
+ $('muteVoice').textContent=muted?'打开配音':'静音';
+ $('voiceSamples').replaceChildren();
+ if(soundFile)for(const [kind,title] of Object.entries({idle:'待机',click:'互动',item:'道具',zoom:'特写'})){
+  if(!voiceList(kind).length)continue;
+  const b=document.createElement('button');b.textContent=title;b.onclick=()=>{muted=false;primeSound();refreshSound();syncSound(kind)};
+  $('voiceSamples').append(b);
+ }
+}
+async function syncSound(kind=voiceKind()){
+ stopSound();const list=voiceList(kind);
+ if(soundFile&&!muted)soundButton.textContent=list.length?'配音开':'无配音';
+ if(!soundFile||muted||!list.length)return;
+ primeSound();if(!audio)return;
+ const id=list[phrase++%list.length],ticket=soundGeneration;
+ try{
+  const bank=await clipBank(soundFile,id);
+  if(ticket!==soundGeneration)return;
+  const buffer=await decodeBank(bank);
+  if(ticket!==soundGeneration)return;
+  const node=audio.createBufferSource();node.buffer=buffer;node.connect(audio.destination);
+  node.onended=()=>{node.disconnect();if(node===voiceNode){voiceNode=null;soundButton.dataset.playing='false'}};
+  voiceNode=node;node.start();soundButton.dataset.playing='true';
+ }catch(e){
+  if(ticket!==soundGeneration)return;
+  soundButton.textContent='配音未播';
+  $('soundInfo').textContent=e.message==='version'?'安装包版本不匹配，请选择原来的 10014 版。':'这条语音无法解码，试试其他语音或使用新版 Chrome。';
+ }
+}
+soundButton.onclick=()=>{refreshSound();soundPanel.showModal()};
+$('sourceLabel').onclick=()=>sourcePick.click();
+sourcePick.onchange=async()=>{
+ const file=sourcePick.files?.[0];sourcePick.value='';if(!file)return;
+ const ticket=++phrase;
+ try{
+  if(file.size!==pack.size)throw Error('version');
+  await clipBank(file,Object.keys(pack.index)[0]);
+  if(ticket!==phrase)return;
+  stopSound();soundFile=file;muted=false;refreshSound();
+ }catch{$('soundInfo').textContent='不是原来的 10014 版安装包，请重新选择。'}
+};
+$('muteVoice').onclick=()=>{muted=!muted;stopSound();refreshSound();if(!muted)syncSound()};
+$('forgetVoice').onclick=()=>{phrase++;stopSound();soundFile=null;refreshSound()};
+$('closeSound').onclick=()=>soundPanel.close();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
+
 // One world-space view for the still, the player and all scenery layers.
 const board=document.createElement('div'),backdrop=document.createElement('div');
 board.id='board';backdrop.id='backdrop';backdrop.setAttribute('aria-hidden','true');
 stage.prepend(board);board.append(backdrop,screen,photo);
 const scenes=$('scenes'),crop=$('crop'),sceneGroups=new Map();
-let stillClose=false,sceneMode='auto';
+let sceneMode='auto';
+function isOriginal(){
+ return sceneMode==='auto'||(sceneMode!=='off'&&rows[sceneMode]?.[12]?.bg?.join()===rows[current]?.[12]?.bg?.join());
+}
 for(const key of keys){
  const r=rows[key];
  if(r[0]==='pose'&&r[12]?.bg&&!sceneGroups.has(r[2]))sceneGroups.set(r[2],key);
@@ -440,14 +790,20 @@ function setScene(){
  backdrop.replaceChildren();
  for(const id of layers){
   const img=new Image();img.alt='';img.dataset.layer=id;
+  if(isOriginal()&&id===rows[current][12].front)img.className='foreground';
   previewInto(img,id,false,true);backdrop.append(img);
  }
- if(model)tickTime=0;
+ if(model){tickTime=0;loadSceneParts()}
  layoutStage();
 }
 function selectArt(k){
  const r=rows[k],pose=r[0]==='pose';
- stillClose=pose&&tab==='pose'&&actionFilter==='zoom'&&!!facet(k)?.zoom;
+ if(sceneMode!=='off')sceneMode='auto';
+ $('interact').hidden=!facet(k)?.click;
+ crop.hidden=!facet(k)?.zoom;
+ crop.textContent=facet(k)?.inferred?'特写*':'特写';
+ crop.title=facet(k)?.inferred?'按现有动作推定，尚未核实':'播放特写动作';
+ refreshSound();
  $('viewOptions').hidden=!pose;
  photo.style.cssText='';
  if(!pose){backdrop.replaceChildren();return}
@@ -463,14 +819,13 @@ function selectArt(k){
 function layoutStage(){
  const item=rows[current],meta=item?.[12];
  if(!meta||item[0]!=='pose')return;
- crop.hidden=!!model||!facet(current)?.zoom;
- crop.textContent=stillClose?'看全身':'看特写';
- crop.setAttribute('aria-pressed',String(stillClose));
+ highlightAction();
  const w=stage.clientWidth,h=stage.clientHeight;
  if(!w||!h)return;
- const layers=[...backdrop.children],has=layers.length>0,manual=sceneMode!=='auto';
- if(model)model.scene=has;
- const view=framing(model?.box||meta.fit||meta.box,w,h,meta.head,model?model.close:stillClose,has);
+ const layers=[...backdrop.children],has=layers.length>0,manual=!isOriginal();
+ const sceneBox=has&&!manual?meta.scene:null;
+ if(model)model.sceneBox=sceneBox;
+ const view=framing(sceneBox||model?.box||meta.fit||meta.box,w,h);
  const place=(img,[cx,cy,bw,bh],scale,ox=0,oy=0)=>{
   const x=w/2+(cx*scale+ox-view.cx)*view.scale;
   const y=h/2-(cy*scale+oy-view.cy)*view.scale;
@@ -488,12 +843,11 @@ function layoutStage(){
 }
 new ResizeObserver(layoutStage).observe(stage);
 scenes.onchange=()=>{sceneMode=scenes.value;setScene()};
-crop.onclick=()=>{reset();stillClose=!stillClose;layoutStage()};
 function frameCard(img,k){
  const meta=rows[k][12];
  if(!meta||rows[k][0]!=='pose')return;
  const [x,y,w,h]=meta.box;
- const v=framing(meta.fit||meta.box,100,125,meta.head,tab==='pose'&&actionFilter==='zoom',false);
+ const v=framing(meta.fit||meta.box,100,125);
  img.style.cssText='width:'+w*v.scale+'%;height:'+h*v.scale*.8+'%;left:'+
   (50+(x-v.cx-w/2)*v.scale)+'%;top:'+(50+(v.cy-y-h/2)*v.scale*.8)+'%';
 }
@@ -514,7 +868,7 @@ async function as64(bytes){
 }
 let codeBundle;
 async function playerText(){
- if(!codeBundle)codeBundle=fetch('single.txt?v=framing2',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
+ if(!codeBundle)codeBundle=fetch('single.txt?v=motion4',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
   if(!r.ok)throw Error('offline');return r.text()
  }).catch(e=>{codeBundle=null;throw e});
  return codeBundle;
@@ -524,7 +878,7 @@ async function prepareCG(k,r,id){
  const signal=exportController.signal;
  const [base,packed,texture]=await Promise.all([playerText(),pull(file,signal),pull(rows[pageKey][7],signal)]);
  if(ticket!==id)return;
- const data={a:await as64(packed),b:await as64(texture),cut:offset,head:r[12]?.head,index:model&&modes.selectedIndex>=0?modes.selectedIndex:null,speed:$('rate').value};
+ const data={a:await as64(packed),b:await as64(texture),cut:offset,reference:r[12]?.fit||r[12]?.box,track:facet(k)?.track,guess:facet(k)?.inferred,index:model&&modes.selectedIndex>=0?modes.selectedIndex:null,speed:$('rate').value};
  if(ticket!==id)return;
  const standalone=base.replace('SINGLE_DATA_HERE',()=>JSON.stringify(data));
  offlineURL=URL.createObjectURL(new Blob([standalone],{type:'text/html;charset=utf-8'}));
@@ -566,7 +920,7 @@ render();
  let key;
  async function pull(id,signal){
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
-  const path=id==='catalog'?'catalog.bin?v=framing2':'v/'+id[0]+'/'+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=motion4':'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});

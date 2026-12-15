@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob:;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
-<link rel="stylesheet" href="page.css?v=framing2">
+<link rel="stylesheet" href="page.css?v=motion4">
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -50,7 +50,7 @@
 </div>
 <div class="tools"><label><svg><use href="#glass"></use></svg><input type="search" placeholder="搜索角色名或拼音" id="q" aria-label="搜索图鉴" autocapitalize="off" autocomplete="off" enterkeyhint="search"></label><button id="roll" title="随机看一张" aria-label="随机看一张"><svg><use href="#shuffle"></use></svg></button></div>
 <div class="section"><h2 id="heading">角色图鉴</h2><span id="total"></span><button id="mode"></button></div>
-<div id="filters" hidden></div><div class="filterMeta"><span id="explain" hidden>* 造型按立绘编号推定</span><button id="resetFilters" hidden>清空条件</button></div><div id="grid"></div>
+<div id="filters" hidden></div><div class="filterMeta"><span id="explain" hidden>* 造型或特写按现有资源推定</span><button id="resetFilters" hidden>清空条件</button></div><div id="grid"></div>
 <div id="empty" hidden><svg><use href="#emblem"></use></svg><h3></h3><p></p><button class="primary" id="clear">清空搜索</button></div>
 <button id="more" hidden></button>
 <a id="license" href="licenses.txt" target="_blank" rel="noreferrer">播放器许可</a>
@@ -64,8 +64,8 @@
 <button id="love" class="circle" aria-label="收藏当前图片" aria-pressed="false"><svg><use href="#heart"></use></svg></button></div>
 <div id="stage"><canvas id="screen" aria-label="动态欣赏"></canvas><button id="statusBar" hidden></button><img id="photo" draggable="false" alt=""></div>
 <button id="restore" class="circle" aria-label="显示工具栏"><svg><use href="#zoom"></use></svg></button>
-<div class="foot"><div id="viewOptions" hidden><select id="scenes" aria-label="场景背景"></select><button id="crop">看特写</button></div><div id="tools" hidden>
-<button id="toggle">暂停</button><select id="actions" aria-label="选择动作"></select>
+<div class="foot"><div id="viewOptions" hidden><select id="scenes" aria-label="场景背景"></select><button id="interact">互动</button><button id="crop">特写</button><button id="sound" aria-label="配音设置">配音</button></div><div id="tools" hidden>
+<button id="toggle">暂停</button><button id="steady" hidden>稳镜</button><select id="actions" aria-label="选择动作"></select>
 <select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
 <div id="strip" aria-label="快速选图"></div>
 <div class="walk"><button id="prev">上一张</button><button id="quality"></button><button id="downloadButton" disabled><svg><use href="#download"></use></svg>下载</button>
@@ -78,7 +78,15 @@
 <button id="shareImage" hidden>通过系统分享或保存图片</button>
 <p id="downloadNote"></p>
 </dialog>
+<dialog id="soundPanel" aria-labelledby="voiceTitle">
+ <strong id="voiceTitle">本机配音</strong>
+ <p id="soundInfo" role="status"></p>
+ <input type="file" id="sourcePick" hidden>
+ <button id="sourceLabel">选择本机安装包</button>
+ <div id="voiceSamples" aria-label="试听"></div>
+ <div><button id="muteVoice">静音</button><button id="forgetVoice">断开</button><button id="closeSound">完成</button></div>
+</dialog>
 
-<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=framing2"></script>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=motion4"></script>
 </body>
 </html>
