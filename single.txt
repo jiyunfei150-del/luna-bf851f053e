@@ -192,6 +192,17 @@ function updatePose(m,t){
  m.body.setToSetupPose();m.action.apply(m.body,0,t,false,null,1,spine.MixBlend.setup,spine.MixDirection.mixIn);
  m.body.updateWorldTransform();
 }
+function framing(box,w,h,head,close,scene){
+ let [cx,cy,bw,bh]=box;
+ let scale=Math.min(w/bw,h/bh)*.955;
+ if(close){
+  // Many closeUp tracks reuse idle poses; use a separate camera.
+  scale*=head?2.22:1.8;
+  const [fx,fy]=head||[cx,cy+bh*.21];
+  cx=fx;cy=fy-Math.min(.14*h/scale,.17*bh);
+ }else if(scene)scale*=.9;
+ return {cx,cy,scale};
+}
 function chooseAction(n){
  const m=model;
  m.action=m.acts[n]||m.acts[0];nowAt=0;play(true);
@@ -203,6 +214,9 @@ function chooseAction(n){
  }
  if(!(top>bottom&&right>left))throw Error('bounds');
  m.box=[(left+right)/2,(top+bottom)/2,right-left,top-bottom];
+ m.close=m.action.name==='closeUp'||m.action.name==='coseUp';
+ if(m.fit&&(m.close||m.action.name==='idle'))m.box=m.fit;
+ if(m.onChange)m.onChange();
 }
 function paint(t){
  if(!model)return;
@@ -214,7 +228,7 @@ function paint(t){
    const W=Math.round(w*dpr),H=Math.round(h*dpr),changed=screen.width!==W||screen.height!==H;
    if(changed){screen.width=W;screen.height=H}
    if(running||changed||!tickTime){
-    const [cx,cy,bw,bh]=model.box,scale=Math.min(w/bw,h/bh)*.96;
+    const {cx,cy,scale}=framing(model.box,w,h,model.head,model.close,model.scene);
     const cam=renderer.camera;cam.position.set(cx,cy,0);cam.setViewport(w/scale,h/scale);
     const gl=context.gl;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     updatePose(model,nowAt);
@@ -257,11 +271,11 @@ const namesOf={idle:'待机',click:'互动',closeUp:'特写',coseUp:'特写',pla
   const reader=new spine.SkeletonBinary(new spine.AtlasAttachmentLoader(atlas)),skeleton=reader.readSkeletonData(unpacked.slice(data.cut));
   patchUV(skeleton);
   const acts=skeleton.animations.filter(a=>a.duration>0);
-  model={atlas,body:new spine.Skeleton(skeleton),acts,pma:page.pma};
+  model={atlas,body:new spine.Skeleton(skeleton),acts,pma:page.pma,head:data.head};
   const i=data.index??Math.max(0,acts.findIndex(a=>a.name==='idle'));
   acts.forEach((a,i)=>modes.add(new Option(namesOf[a.name]||a.name,String(i))));
   modes.value=String(i);modes.disabled=acts.length<=1;$('rate').value=data.speed;
-  modes.onchange=()=>chooseAction(+modes.value);toggle.onclick=()=>play(!running);
+  modes.onchange=()=>{z=1;screen.style.transform='none';chooseAction(+modes.value)};toggle.onclick=()=>play(!running);
   screen.onclick=()=>play(!running);screen.ondblclick=()=>{z=z===1?1.65:1;screen.style.transform='scale('+z+')'};
   chooseAction(i);controls.hidden=false;status('');paint(performance.now());
  }catch{fallback()}finally{if(url)URL.revokeObjectURL(url)}

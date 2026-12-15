@@ -132,6 +132,17 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #tools button{min-width:62px}
 #photo,#screen{will-change:transform}
 #stage{isolation:isolate}
+#board,#backdrop{position:absolute;inset:0;pointer-events:none}
+#board{transform-origin:center}
+#backdrop img{position:absolute;display:block;pointer-events:none}
+#backdrop img:not([src]){visibility:hidden}
+#library #heroImg{width:59%;height:96%;left:70%;top:2%;object-position:center}
+#grid .pose .tile img{width:96%;height:96%;left:2%;top:2%;object-position:center}
+#viewOptions{display:flex;align-items:center;justify-content:center;gap:9px;padding:0 6px 6px}
+#viewOptions select,#crop{border:1px solid var(--line);background:#fff;color:var(--red);border-radius:18px;min-height:34px;font:inherit;font-size:13px;padding:4px 12px}
+#scenes{width:148px;max-width:53vw}
+#crop[aria-pressed=true]{background:#f6e2e6}
+@media(max-height:550px){.foot #strip{display:none}#viewOptions{padding-bottom:1px}.foot{padding-top:3px}}
 #stage[data-mode=movie]{background:radial-gradient(ellipse,#fffdf5,#efdee1 92%)}
 #stage[data-mode=movie] #photo{visibility:hidden}
 #stage:not([data-mode=movie]) #screen{visibility:hidden}

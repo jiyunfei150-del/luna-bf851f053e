@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob:;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
-<link rel="stylesheet" href="page.css?v=facets1">
+<link rel="stylesheet" href="page.css?v=framing2">
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -64,7 +64,7 @@
 <button id="love" class="circle" aria-label="收藏当前图片" aria-pressed="false"><svg><use href="#heart"></use></svg></button></div>
 <div id="stage"><canvas id="screen" aria-label="动态欣赏"></canvas><button id="statusBar" hidden></button><img id="photo" draggable="false" alt=""></div>
 <button id="restore" class="circle" aria-label="显示工具栏"><svg><use href="#zoom"></use></svg></button>
-<div class="foot"><div id="tools" hidden>
+<div class="foot"><div id="viewOptions" hidden><select id="scenes" aria-label="场景背景"></select><button id="crop">看特写</button></div><div id="tools" hidden>
 <button id="toggle">暂停</button><select id="actions" aria-label="选择动作"></select>
 <select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
 <div id="strip" aria-label="快速选图"></div>
@@ -79,6 +79,6 @@
 <p id="downloadNote"></p>
 </dialog>
 
-<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=facets1"></script>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=framing2"></script>
 </body>
 </html>
