@@ -51,6 +51,7 @@ function clearMovie(){
  controls.hidden=true;stage.dataset.mode='still';
 }
 function release(){
+ $('downloadButton').disabled=true;
  loading?.abort();loading=null;clearMovie();stillJob=null;
  if(originalURL)URL.revokeObjectURL(originalURL);originalURL='';
  $('save').removeAttribute('href');$('save').hidden=true;
@@ -162,6 +163,7 @@ function present(k,stamp,force){
   if(stamp!==token||abort.signal.aborted){URL.revokeObjectURL(url);return}
   originalURL=url;delete photo.dataset.asset;photo.src=url;
   $('save').href=url;$('save').download=r[1]+'.'+r[9];$('save').hidden=false;
+  $('downloadButton').disabled=false;
   if(!model)$('subtitle').textContent=caption(k);
   if(!showMovie)status('');return url;
  }).catch(()=>{if(stamp===token&&!abort.signal.aborted&&!model){status('大图读取失败，轻点这里重试');$('subtitle').textContent=position()+'预览'}});
@@ -286,7 +288,7 @@ $('love').onclick=()=>changeLike(current);
 $('exit').onclick=()=>viewer.close();
 viewer.onclose=()=>{token++;release();$('photo').removeAttribute('src');disconnect($('strip'));$('strip').replaceChildren();viewer.classList.remove('clean');if(dirty){dirty=false;render()}};
 $('focus').onclick=$('restore').onclick=()=>{viewer.classList.toggle('clean');reset()};
-window.addEventListener('keydown',e=>{if(viewer.open){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
+window.addEventListener('keydown',e=>{if(viewer.open&&!sheet.open){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
 let z=1,x=0,y=0,press=null,lastTap=0,pinch=null;
 const stage=$('stage'),photo=$('photo'),pointers=new Map();
 function apply(){
@@ -324,6 +326,61 @@ stage.onpointerup=e=>{
 stage.onpointercancel=()=>{pointers.clear();press=pinch=null};
 stage.onwheel=e=>{e.preventDefault();zoom(z*Math.exp(-e.deltaY/575),e.clientX,e.clientY)};
 
+
+const sheet=$('downloads'),getCG=$('getCG'),share=$('shareImage'),downloadButton=$('downloadButton');
+let ticket=0,offlineURL,exportController,shareFile;
+function discardExports(){
+ ticket++;exportController?.abort();shareFile=null;
+ if(offlineURL){const stale=offlineURL;setTimeout(()=>URL.revokeObjectURL(stale),60000)}
+ offlineURL=null;getCG.removeAttribute('href');getCG.hidden=true;share.hidden=true;
+}
+async function as64(bytes){
+ const reader=new FileReader();
+ return new Promise((resolve,reject)=>{
+  reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;
+  reader.readAsDataURL(new Blob([bytes]));
+ });
+}
+let codeBundle;
+async function playerText(){
+ if(!codeBundle)codeBundle=fetch('single.txt',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
+  if(!r.ok)throw Error('offline');return r.text()
+ }).catch(e=>{codeBundle=null;throw e});
+ return codeBundle;
+}
+async function prepareCG(k,r,id){
+ const [file,offset,pageKey]=r[10];
+ const signal=exportController.signal;
+ const [base,packed,texture]=await Promise.all([playerText(),pull(file,signal),pull(rows[pageKey][7],signal)]);
+ if(ticket!==id)return;
+ const data={a:await as64(packed),b:await as64(texture),cut:offset,index:model&&modes.selectedIndex>=0?modes.selectedIndex:null,speed:$('rate').value};
+ if(ticket!==id)return;
+ const standalone=base.replace('SINGLE_DATA_HERE',()=>JSON.stringify(data));
+ offlineURL=URL.createObjectURL(new Blob([standalone],{type:'text/html;charset=utf-8'}));
+ getCG.href=offlineURL;getCG.download=details[k].caption+'_'+r[1]+'_动态CG.html';
+ getCG.hidden=false;$('getting').hidden=true;
+}
+function exportSheet(){
+ discardExports();const k=current,r=rows[k],movie=!!r[10]?.[3],id=ticket;
+ exportController=new AbortController();
+ $('save').download=details[k].caption+'_'+r[1]+'.'+r[9];
+ $('saveInfo').textContent=r[9].toUpperCase()+' · '+r[5].join(' × ')+(r[8]?' · 无损':' · 高清');
+ $('saveTitle').textContent=r[0]==='scene'?'下载剧情 CG':r[0]==='art'||r[0]==='bg'?'下载贴图':'下载图片';
+ $('getting').hidden=!movie;$('getting').textContent='正在准备离线动态文件…';
+ $('downloadNote').textContent=(movie?'动态 CG 是独立网页，下载后用浏览器打开即可播放。':'')+'下载的文件不再加密，仅含当前内容，请妥善保管。';
+ sheet.showModal();
+ if(movie)prepareCG(k,r,id).catch(()=>{if(id===ticket)$('getting').textContent='动态文件准备失败，请关闭后重试。'});
+ if(navigator.share&&navigator.canShare&&originalURL){
+  fetch(originalURL).then(r=>r.blob()).then(blob=>{
+   if(id!==ticket)return;
+   const file=new File([blob],$('save').download,{type:blob.type});
+   if(navigator.canShare({files:[file]})){shareFile=file;share.hidden=false}
+  }).catch(()=>{});
+ }
+}
+downloadButton.onclick=exportSheet;
+share.onclick=async()=>{if(shareFile)try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')$('downloadNote').textContent='请直接点上方按钮下载图片。'}};
+$('closeDownloads').onclick=()=>sheet.close();sheet.onclose=discardExports;
 
 render();
 }

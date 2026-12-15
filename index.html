@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self';object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob:;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
 <link rel="stylesheet" href="page.css">
@@ -60,7 +60,7 @@
 <dialog id="viewer" aria-label="单张欣赏" data-screen-label="原画浏览">
 <div class="vtop"><button class="circle" id="exit" aria-label="关闭大图"><svg><use href="#close"></use></svg></button>
 <div class="heading"><strong id="title"></strong><small id="subtitle"></small></div>
-<a class="circle" id="save" download hidden aria-label="保存高清静图"><svg><use href="#download"></use></svg></a><button id="focus" class="circle" aria-label="隐藏工具栏"><svg><use href="#zoom"></use></svg></button>
+<button id="focus" class="circle" aria-label="隐藏工具栏"><svg><use href="#zoom"></use></svg></button>
 <button id="love" class="circle" aria-label="收藏当前图片" aria-pressed="false"><svg><use href="#heart"></use></svg></button></div>
 <div id="stage"><canvas id="screen" aria-label="动态欣赏"></canvas><button id="statusBar" hidden></button><img id="photo" draggable="false" alt=""></div>
 <button id="restore" class="circle" aria-label="显示工具栏"><svg><use href="#zoom"></use></svg></button>
@@ -68,9 +68,17 @@
 <button id="toggle">暂停</button><select id="actions" aria-label="选择动作"></select>
 <select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
 <div id="strip" aria-label="快速选图"></div>
-<div class="walk"><button id="prev">上一张</button><button id="quality"></button>
+<div class="walk"><button id="prev">上一张</button><button id="quality"></button><button id="downloadButton" disabled><svg><use href="#download"></use></svg>下载</button>
 <button id="next">下一张</button></div></div>
+</dialog><dialog id="downloads" aria-labelledby="sheetLabel">
+<div class="sheetHead"><h2 id="sheetLabel">下载到设备</h2><button id="closeDownloads" class="circle" aria-label="关闭下载"><svg><use href="#close"></use></svg></button></div>
+<a id="save" hidden download><svg><use href="#download"></use></svg><span><b id="saveTitle">下载图片</b><small id="saveInfo"></small></span></a>
+<a id="getCG" hidden download><svg viewBox="0 0 24 24"><rect x="2" y="4" rx="3" width="20" height="16"/><path d="m10 8 6 4-6 4Z"/></svg><span><b>下载动态 CG</b><small>HTML · 离线播放，可切换动作</small></span></a>
+<p id="getting" role="status"></p>
+<button id="shareImage" hidden>通过系统分享或保存图片</button>
+<p id="downloadNote"></p>
 </dialog>
+
 <output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js"></script>
 </body>
 </html>

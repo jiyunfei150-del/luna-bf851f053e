@@ -149,5 +149,18 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #viewer.clean #statusBar{display:none}
 @media(max-width:420px){.vtop{padding-left:7px;padding-right:7px;gap:3px}.circle{width:36px;height:36px}.heading strong{font-size:14px}#tools{gap:6px}#tools select,#tools button{padding:6px 9px}}
 @media(max-width:350px){#total{font-size:11px}#tools{gap:4px}.section{gap:4px}.section h2{font-size:18px}.circle{width:33px;height:33px}}
+.walk #downloadButton{padding:0 14px;border-radius:14px;color:var(--red);background:#f6e2e6;gap:5px}
+#downloadButton svg{width:17px;height:17px}
+#downloadButton:disabled{opacity:.45}
+#downloads{width:min(100%,440px);position:fixed;margin:auto auto 0;background:var(--paper);padding:17px 20px calc(23px + var(--bottom));border-radius:23px 23px 0 0}
+#downloads a{background:#fff;border:1px solid var(--line);display:flex;align-items:center;gap:15px;padding:14px 17px;margin-top:10px;border-radius:15px;width:100%;height:auto;color:var(--ink)}
+#downloads a svg{height:23px;width:23px;color:var(--red)}
+#downloads b,#downloads small{display:block}
+#downloads b{font-size:16px;font-weight:600}
+#downloads small,#downloadNote,#getting{color:#776573;font-size:13px;margin-top:4px}
+#downloads #getting,#downloadNote{padding:8px 3px;line-height:1.7}
+#shareImage{color:var(--red);width:100%;min-height:44px;margin:8px 0 0}
+@media(min-width:540px){#downloads{margin:auto;border-radius:22px}}
+@media(max-width:380px){.walk{padding:6px 7px 1px}.walk button,.walk #downloadButton,.walk #quality{padding:0 8px;font-size:13px}.walk #prev:before,.walk #next:after{display:none}}
 
 #statusBar{z-index:2;pointer-events:auto}#tools label{height:auto}
