@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self';object-src 'none'">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="moon" viewBox="0 0 32 32"><path d="M20 1A15.1 15.1 0 1 0 31 21 13 13 0 0 1 20 1Z" fill="currentColor" stroke="none"/><path d="M23 4Q23 11 30 11 23 11 23 18 23 11 16 11 23 11 23 4Z" stroke-width="1.4" fill="currentColor"/></symbol>
+ <symbol id="folder" viewBox="0 0 24 24"><path d="M3 9V6q0-2 2-2h5l2 3h7q2 0 2 2v1M3 10h18q1 0 .8 1.5L20.5 19q-.2 1-1.5 1H5q-1.3 0-1.5-1L2 11.5Q1.7 10 3 10Z"/></symbol>
+ <symbol id="glass" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
+ <symbol id="portrait" viewBox="0 0 24 24"><rect x="3.5" y="2.5" width="17" height="19" rx="4"/><circle cx="12" cy="10" r="3.1"/><path d="M6.5 19q.7-4 5.5-4t5.5 4"/></symbol>
+ <symbol id="twins" viewBox="0 0 24 24"><path d="M12 2v20M8.5 5H5q-3 0-3 3v8q0 3 3 3h3.5m7-14H19q3 0 3 3v8q0 3-3 3h-3.5"/></symbol>
+ <symbol id="scene" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 17 5-5 4 4 4-5 6 6"/><circle cx="11.5" cy="8.5" r="1"/></symbol>
+ <symbol id="tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></symbol>
+ <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21C10 19 2.2 14.1 2.2 8.6A5.3 5.3 0 0 1 12 5.7a5.3 5.3 0 0 1 9.8 2.9C21.8 14.1 14 19 12 21Z"/></symbol>
+ <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+ <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+ <symbol id="spark" viewBox="0 0 24 24"><path d="M12 1Q12 12 23 12 12 12 12 23 12 12 1 12 12 12 12 1Z" fill="currentColor" stroke="none"/></symbol>
+</svg>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-2v15q6-1 10 2 4-3 10-2V4q-6-1-10 2Zm0 0v15M5 8l4 1m-4 3 4 1"/></symbol>
+ <symbol id="zoom" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+ <symbol id="undo" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/></symbol>
+ <symbol id="mountain" viewBox="0 0 24 24"><path d="M2 19 9 7l4 6 3-4 6 10ZM7 11l2 2 2-2"/><circle cx="17.5" cy="5" r="2"/></symbol>
+ <symbol id="shuffle" viewBox="0 0 24 24"><path d="M2 6h2q3 0 6 5l3 4q2 3 5 3h4M18 14l4 4-4 4M2 18h2q2 0 5-4M13 9q2-3 5-3h4M18 2l4 4-4 4"/></symbol>
+ <symbol id="emblem" viewBox="0 0 48 48"><g stroke-width="1.2" stroke="currentColor"><path d="M24 1v8m0 30v8M1 24h8m30 0h8M9 8l4 4m22 24 4 4"/><circle cx="24" cy="24" r="18" stroke-dasharray="65 3 32 16"/></g><path fill="currentColor" stroke="none" d="M25 9A15 15 0 1 0 39 29 13.2 13.2 0 0 1 25 9Z"/><path fill="#bd8a4c" stroke="none" d="M31 6q1 10 9 11-8 1-9 11-1-10-9-11 8-1 9-11Z"/></symbol>
+</svg>
+<main id="gate"><svg><use href="#emblem"></use></svg><h2>私人图鉴</h2>
+<p id="status" role="status">请使用完整的私人链接或扫描专属二维码打开。</p>
+<button class="primary" id="retry" hidden>重新加载</button></main><div id="library" hidden>
+<header><h1><svg><use href="#emblem"></use></svg></h1>
+<div class="utilities"><button id="resume" hidden aria-label="继续上次浏览"><svg><use href="#undo"></use></svg></button><button id="lock" aria-label="锁定图鉴"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>锁定</button></div>
+</header>
+<main>
+<div id="splash">
+ <button id="feature" aria-label="查看封面立绘">
+ <span class="luna"></span><span class="sky" id="sky"></span>
+ <img id="heroImg" alt="封面立绘">
+ <span class="copy"><span class="edition"><span class="dash"></span>精选</span><strong id="heroTitle"></strong><span id="heroCount"></span></span>
+ </button>
+ <div id="dots" aria-label="选择封面"></div>
+</div>
+<div class="tools"><label><svg><use href="#glass"></use></svg><input type="search" placeholder="搜索角色名或拼音" id="q" aria-label="搜索图鉴" autocapitalize="off" autocomplete="off" enterkeyhint="search"></label><button id="roll" title="随机看一张" aria-label="随机看一张"><svg><use href="#shuffle"></use></svg></button></div>
+<div class="section"><h2 id="heading">角色图鉴</h2><span id="total"></span><button id="mode"></button></div>
+<div id="grid"></div>
+<div id="empty" hidden><svg><use href="#emblem"></use></svg><h3></h3><p></p><button class="primary" id="clear">清空搜索</button></div>
+<button id="more" hidden></button>
+<a id="license" href="licenses.txt" target="_blank" rel="noreferrer">播放器许可</a>
+</main>
+<nav id="tabs" aria-label="收藏与分类"></nav>
+</div>
+<dialog id="viewer" aria-label="单张欣赏" data-screen-label="原画浏览">
+<div class="vtop"><button class="circle" id="exit" aria-label="关闭大图"><svg><use href="#close"></use></svg></button>
+<div class="heading"><strong id="title"></strong><small id="subtitle"></small></div>
+<a class="circle" id="save" download hidden aria-label="保存高清静图"><svg><use href="#download"></use></svg></a><button id="focus" class="circle" aria-label="隐藏工具栏"><svg><use href="#zoom"></use></svg></button>
+<button id="love" class="circle" aria-label="收藏当前图片" aria-pressed="false"><svg><use href="#heart"></use></svg></button></div>
+<div id="stage"><canvas id="screen" aria-label="动态欣赏"></canvas><button id="statusBar" hidden></button><img id="photo" draggable="false" alt=""></div>
+<button id="restore" class="circle" aria-label="显示工具栏"><svg><use href="#zoom"></use></svg></button>
+<div class="foot"><div id="tools" hidden>
+<button id="toggle">暂停</button><select id="actions" aria-label="选择动作"></select>
+<select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></div>
+<div id="strip" aria-label="快速选图"></div>
+<div class="walk"><button id="prev">上一张</button><button id="quality"></button>
+<button id="next">下一张</button></div></div>
+</dialog>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js"></script>
+</body>
+</html>
