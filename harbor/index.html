@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: https://raw.githubusercontent.com https://cdn.jsdelivr.net https://patchwiki.biligame.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>港湾 · 私人图鉴</title><link rel="icon" href="data:,"><link rel="stylesheet" href="sea.css?v=1">
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+<symbol id="crest" viewBox="0 0 32 32"><path d="M16 2 29 9v10L16 30 3 19V9Z" stroke-width="1.8"/><path d="M16 7v16m-5-11h10M7 16q3 7 9 7t9-7M7 19v-3l3 1m12 0 3-1v3" stroke-width="2"/><circle cx="16" cy="8" r="2"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="shuffle" viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.7"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.9 13A5.9 5.9 0 0 1 12 4.6 5.9 5.9 0 0 1 20.1 13Z"/></symbol>
+<symbol id="time" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l3 2"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></symbol>
+</svg>
+<main id="gate"><svg><use href="#crest"/></svg><h1>私人图鉴</h1><p id="hint" role="status">请使用完整的私人链接或专属二维码打开。</p><button hidden id="retry">重新加载</button></main>
+<main id="app" hidden>
+ <header><svg class="brand"><use href="#crest"/></svg><h1>港湾图鉴</h1><button id="about" aria-label="来源与使用说明"><svg><use href="#info"/></svg></button><button id="mix" aria-label="在当前结果中随机看一张"><svg><use href="#shuffle"/></svg></button><button id="closeVault" aria-label="锁定"><svg><use href="#lock"/></svg></button></header>
+ <section id="feature">
+  <button id="hero"><span class="dial"></span><img id="cover" alt=""><span class="copy"><small id="flag"></small><strong id="heroName"></strong><span id="heroSub"></span></span></button>
+  <div id="dots"></div>
+ </section>
+ <div class="searchbar"><label><svg><use href="#search"/></svg><input id="q" type="search" placeholder="角色、拼音、英文名或换装名" autocomplete="off" aria-label="搜索图鉴"></label><button id="refine"><svg><use href="#sliders"/></svg>筛选</button></div>
+ <div id="pills"></div>
+ <div class="heading"><h2 id="heading"></h2><span id="count" aria-live="polite"></span><button id="reset">清空条件</button></div>
+ <div id="items"></div><button id="more">查看更多</button>
+ <div id="empty" hidden><svg><use href="#photo"/></svg><h3></h3><p></p><button id="back">查看图鉴</button></div>
+ <nav aria-label="图库"><button data-tab="ships"><svg><use href="#grid"/></svg>角色</button><button data-tab="all"><svg><use href="#photo"/></svg>立绘</button><button data-tab="saved"><svg><use href="#heart"/></svg>收藏</button><button data-tab="recent"><svg><use href="#time"/></svg>最近</button></nav>
+</main>
+<dialog id="filters"><form method="dialog"><h2>筛选角色</h2><div id="selects"></div><div class="foot"><button id="resetMore" type="button">重置筛选</button><button class="main" value="ok" id="apply">查看结果</button></div></form></dialog>
+<dialog id="view">
+ <div class="top"><button id="exit" aria-label="关闭大图"><svg><use href="#x"/></svg></button><div><b id="title"></b><small id="sub"></small></div><button id="like" aria-label="收藏"><svg><use href="#heart"/></svg></button></div>
+ <div id="stage"><img id="art" alt="" draggable="false"><p id="notice" role="status"></p></div>
+ <div class="controls">
+  <div id="strip"></div>
+  <div class="links"><a id="live" class="main" target="_blank" rel="noreferrer noopener"><svg><use href="#play"/></svg><span></span></a><a id="guide" target="_blank" rel="noreferrer noopener">图解</a><a id="original" target="_blank" rel="noreferrer noopener">查看原图</a><a id="source" target="_blank" rel="noreferrer noopener">资料</a></div>
+  <div class="foot"><button id="prev">上一张</button><small id="position"></small><button id="next">下一张</button></div>
+ </div>
+</dialog>
+<dialog id="credits"><h2>关于港湾图鉴</h2>
+ <p id="description"></p><p>静图来自公开图鉴，联网按需加载。在大图中双击放大，左右滑动切换，点「查看原图」可在来源页长按保存。</p>
+ <p>动态标签指游戏内的造型类型。「在线预览」打开第三方演示页，可能需要验证；「找演示」在哔哩哔哩搜索相关视频。页面不会自动播放。</p>
+ <p>目录独立加密，密钥只在本地使用。查看图片时来源站会收到图片请求；收藏和最近记录保存在当前浏览器。请勿转发私人链接。</p>
+ <p id="references">资料与图源：</p>
+ <button id="dismiss" class="main">知道了</button>
+</dialog>
+<script src="port.js?v=1"></script>
+</body></html>
