@@ -264,7 +264,7 @@ async function motion(k,stamp,signal,requested){
   modes.disabled=hero.acts.length<=1;
   pickTrack(requested||'idle');
   stage.dataset.mode='movie';controls.hidden=false;
-  $('quality').textContent='看静图';$('subtitle').textContent=position()+'动态 · '+hero.acts.length+' 个动作';
+  $('quality').textContent='看静图';
   status('');layoutStage();paint(performance.now());loadSceneParts();
  }catch{fallback()}
 }
@@ -317,6 +317,8 @@ function applyTrim(k){
  const names=facet(k)?.light;
  model.trim=names&&$('light').getAttribute('aria-pressed')==='true'
    ?model.body.slots.filter(slot=>names.includes(slot.data.name)):null;
+ const detail=facet(k)?.lightInfo||'配饰';
+ $('subtitle').textContent=position()+(model.trim?'轻装 · '+detail:'动态 · '+model.acts.length+' 个动作');
  tickTime=0;
 }
 function highlightAction(){
@@ -353,6 +355,7 @@ function present(k,stamp){
   $('quality').textContent='看静图';status('正在加载动态…');
   motion(k,stamp,motionLoad.signal,name);
  };
+ $('light').title='切换轻装：'+(facet(k)?.lightInfo||'配饰');
  $('light').onclick=()=>{
   if(!playable||stamp!==token||!facet(k)?.light?.length)return;
   const btn=$('light'),on=btn.getAttribute('aria-pressed')!=='true';
@@ -1104,7 +1107,7 @@ render();
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
   if(revision&&(!/^[a-f0-9]{40}$/.test(revision)||id==='catalog'))throw Error('Bad media revision');
   const base=revision?'https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/'+revision+'/':'';
-  const path=id==='catalog'?'catalog.bin?v=voice7':base+'v/'+id[0]+'/'+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=trim8':base+'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});
