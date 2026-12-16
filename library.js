@@ -485,7 +485,7 @@ function render(){
  query.placeholder=tab==='scene'?'搜索剧情、活动或文件名':tab==='fav'?'搜索已收藏的图片':pose?'搜索角色、拼音或造型':'搜索角色名或拼音';
  const matches=k=>terms.every(t=>details[k].search.includes(t))&&
   (!pose||((formFilter==='all'||facet(k)?.form===formFilter)&&supports(k,actionFilter)));
- if(group)faces=[...characters.values()].map(arr=>arr.filter(matches)).filter(a=>a.length);
+ if(group)faces=[...characters.values()].map(arr=>preferenceOrder(arr.filter(matches))).filter(a=>a.length);
  else faces=(tab==='fav'?[...likes].reverse():pose?[...characters.values()].flat():keys.filter(k=>rows[k][0]===tab)).filter(matches).map(k=>[k]);
  flat=faces.flat();count=0;disconnect(grid);disconnect(grid);grid.replaceChildren();
  $('total').textContent=(group?faces.length+' 位 · ':'')+flat.length+' 幅';
@@ -509,6 +509,52 @@ function describeCard(button,arr,group){
  button.append(note);
 }
 $('resetFilters').onclick=resetFilters;
+
+// Only whole original versions of the exact same outfit; never splice different rigs.
+const editions=new Map(),chosen=new Map(),selection=$('editionList'),pin=$('pinEdition');
+for(const k of keys)if(facet(k)){
+ const group=rows[k][2];if(!editions.has(group))editions.set(group,[]);
+ editions.get(group).push(k);
+}
+for(const k of cryptoRead('editions',[]))if(facet(k))chosen.set(rows[k][2],k);
+function preferenceOrder(list){
+ const out=list.slice(),done=new Set();
+ for(let i=0;i<out.length;i++){
+  const group=rows[out[i]][2],pick=chosen.get(group);
+  if(!pick||done.has(group))continue;
+  done.add(group);const j=out.indexOf(pick,i);
+  if(j>i)[out[i],out[j]]=[out[j],out[i]];
+ }
+ return out;
+}
+function showEditions(k){
+ const group=rows[k][2],peers=facet(k)?editions.get(group):null;
+ const same=peers?.filter(x=>sequence.includes(x))||[];
+ $('editionBar').hidden=same.length<2;selection.replaceChildren();
+ if(same.length<2)return;
+ const preferred=chosen.get(group);
+ for(const id of same){
+  const b=document.createElement('button');b.type='button';
+  const variant=details[id].version,dup=same.filter(v=>details[v].version===variant);
+  b.textContent=variant+(dup.length>1?' '+(dup.indexOf(id)+1):'')+(preferred===id?' ★':'');
+  b.setAttribute('aria-pressed',String(id===k));
+  b.onclick=()=>{
+   if(id===current)return;
+   const zoomState=[z,x,y];pos=sequence.indexOf(id);show();
+   [z,x,y]=zoomState;apply();
+  };
+  selection.append(b);
+ }
+ const active=selection.querySelector('[aria-pressed=true]');
+ selection.scrollLeft=active.offsetLeft-selection.offsetLeft-(selection.clientWidth-active.offsetWidth)/2;
+ pin.setAttribute('aria-pressed',String(preferred===k));
+ pin.textContent=preferred===k?'取消首选':'设为首选';
+ pin.onclick=()=>{
+  if(chosen.get(group)===k)chosen.delete(group);else chosen.set(group,k);
+  const stored=cryptoWrite('editions',[...chosen.values()]);
+  dirty=true;showEditions(k);toast(!stored?'仅本次浏览有效':chosen.has(group)?'同款优先显示此版本':'已取消首选');
+ };
+}
 
 function addCards(){
  const stop=Math.min(faces.length,count+24),group=tab==='pose'&&grouped;
@@ -538,7 +584,7 @@ function show(){
  current=recent=sequence[pos];cryptoWrite('recent',recent);$('resume').hidden=false;
  const k=current,d=details[k];reset();release();
  $('title').textContent=poseCaption(k)+(d.version?' · '+d.version:'');
- present(k,++token);
+ present(k,++token);showEditions(k);
  $('prev').disabled=$('next').disabled=sequence.length<2;heart($('love'),k);
  const strip=$('strip');disconnect(strip);strip.replaceChildren();
  const start=Math.max(0,Math.min(pos-7,sequence.length-15));
@@ -1004,7 +1050,7 @@ async function as64(bytes){
 }
 let codeBundle;
 async function playerText(){
- if(!codeBundle)codeBundle=fetch('single.txt?v=voice6',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
+ if(!codeBundle)codeBundle=fetch('single.txt?v=voice7',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
   if(!r.ok)throw Error('offline');return r.text()
  }).catch(e=>{codeBundle=null;throw e});
  return codeBundle;
@@ -1058,7 +1104,7 @@ render();
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
   if(revision&&(!/^[a-f0-9]{40}$/.test(revision)||id==='catalog'))throw Error('Bad media revision');
   const base=revision?'https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/'+revision+'/':'';
-  const path=id==='catalog'?'catalog.bin?v=voice6':base+'v/'+id[0]+'/'+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=voice7':base+'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});

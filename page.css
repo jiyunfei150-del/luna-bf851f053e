@@ -136,6 +136,15 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #tools:has(#steady:not([hidden])) #actions{max-width:30vw}
 #photo,#screen{will-change:transform}
 #stage{isolation:isolate}
+#editionBar{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:0 10px 5px;font-size:13px;flex:none}
+#editionBar span{white-space:nowrap;color:#756676}
+#editionList{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none;gap:3px}
+#editionList::-webkit-scrollbar{display:none}
+#editionBar button{white-space:nowrap;flex:none;min-height:33px;padding:4px 10px;border-radius:10px;color:#694a55}
+#editionList button[aria-pressed=true]{background:#efdbe0;color:#8c2145;font-weight:600}
+#editionBar #pinEdition{color:var(--red);background:#fff;border:1px solid var(--line)}
+#viewer.clean #editionBar{display:none}
+@media(max-height:520px){#editionBar{font-size:12px;padding-bottom:2px}#editionBar button{min-height:27px}}
 #board,#backdrop{position:absolute;inset:0;pointer-events:none}
 #board{transform-origin:center}
 #backdrop img{position:absolute;display:block;pointer-events:none}

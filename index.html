@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob: https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
-<link rel="stylesheet" href="page.css?v=voice6">
+<link rel="stylesheet" href="page.css?v=voice7">
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -62,7 +62,7 @@
 <div class="heading"><strong id="title"></strong><small id="subtitle"></small></div>
 <button id="focus" class="circle" aria-label="隐藏工具栏"><svg><use href="#zoom"></use></svg></button>
 <button id="love" class="circle" aria-label="收藏当前图片" aria-pressed="false"><svg><use href="#heart"></use></svg></button></div>
-<div id="stage"><canvas id="screen" aria-label="动态欣赏"></canvas><button id="statusBar" hidden></button><img id="photo" draggable="false" alt=""></div>
+<div id="editionBar" hidden><span>同款</span><div id="editionList" role="group" aria-label="切换同款版本"></div><button id="pinEdition"></button></div><div id="stage"><canvas id="screen" aria-label="动态欣赏"></canvas><button id="statusBar" hidden></button><img id="photo" draggable="false" alt=""></div>
 <button id="restore" class="circle" aria-label="显示工具栏"><svg><use href="#zoom"></use></svg></button>
 <div class="foot"><div id="viewOptions" hidden><select id="scenes" aria-label="场景背景"></select><button id="interact">互动</button><button id="crop">特写</button><button id="light" hidden aria-pressed="false" title="切换动态立绘的披风、飘带或后头纱">轻装</button><button id="sound" aria-label="配音设置">配音</button></div><div id="tools" hidden>
 <button id="toggle">暂停</button><button id="steady" hidden>稳镜</button><select id="actions" aria-label="选择动作"></select>
@@ -89,6 +89,6 @@
  <div><button id="muteVoice">静音</button><button id="forgetVoice">断开</button><button id="closeSound">完成</button></div>
 </dialog>
 
-<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=voice6"></script>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=voice7"></script>
 </body>
 </html>
