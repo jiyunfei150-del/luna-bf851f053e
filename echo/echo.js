@@ -9,7 +9,7 @@ async function unlock(){
   $('hint').textContent='正在打开图鉴…';
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
-  const res=await fetch('shelf.bin?v=art2',{credentials:'omit',redirect:'error'});
+  const res=await fetch('shelf.bin?v=pair3',{credentials:'omit',redirect:'error'});
   if(!res.ok)throw Error('unavailable');
   const b=new Uint8Array(await res.arrayBuffer()),aad=new TextEncoder().encode('echo-v1');
   const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:aad},key,b.subarray(12));
@@ -28,11 +28,15 @@ async function start(data){
  for(const s of ships){
   s.text=norm([s.name,s.alias,s.py,s.abbr,s.en,s.country,s.hull,s.rarity,s.cv,s.proto,...s.costumes].join(' '));
   for(const o of s.outfits){
-   o.text=norm([o.kind,o.kind==='卡面'?'卡牌':'立绘'].join(' '));
+   o.text=norm([o.kind,o.kind==='卡面'?'卡牌':'立绘',o.light?'轻装 外服轻装':''].join(' '));
    all.push(o);byId.set(o.id,o);owners.set(o.id,s);
   }
  }
- const owner=o=>owners.get(o.id),names=o=>o.kind==='立绘'?'图鉴立绘':o.kind==='原画'?'角色原画':o.kind==='卡面'?'角色卡面':o.kind+'官网';
+ const owner=o=>owners.get(o.id),names=o=>o.light?'轻装·国际服':o.kind==='立绘'?'图鉴立绘':o.kind==='原画'?'角色原画':o.kind==='卡面'?'角色卡面':o.kind+'官网';
+ function counterpart(s,o){
+  const light=s.outfits.find(v=>v.light);
+  return o.light?s.outfits.find(v=>v.kind==='国服'):light;
+ }
  const downloads=await makeDownloads(data,all,owner);
  
  function display(img,o,small=true,done=()=>{}){
@@ -42,7 +46,7 @@ async function start(data){
   const useCard=img.classList.contains('cardshot');
   const primary=small&&useCard?card.pic:o.pic;
   const stored=downloads.path(primary);
-  const paths=small?[...new Set([stored!==primary?stored:null,useCard?card.pic:o.thumb,downloads.path(o.pic),o.pic,backup?.thumb].filter(Boolean))]:[...new Set([stored,o.pic])];
+  const paths=small?[...new Set([stored!==primary?stored:null,useCard?card.pic:o.light?o.pic:o.thumb,downloads.path(o.pic),o.pic,!o.light&&backup?.thumb].filter(Boolean))]:[...new Set([stored,o.pic])];
   if(img.id==='cover'&&o!==backup&&backup)paths.push(downloads.path(backup.pic));
   let i=0;
   if(small&&img.classList.contains('cardshot')&&o.kind!=='卡面')img.addEventListener('error',()=>img.classList.add('fit'),{once:true});
@@ -62,7 +66,7 @@ async function start(data){
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||(f.kind==='官网'?o.save:o.kind===f.kind))&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||(f.kind==='轻装'?o.light:f.kind==='官网'?o.save:o.kind===f.kind))&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -86,7 +90,7 @@ async function start(data){
   }
   $(root).append(line);
  }
- options('pills','kind','图源',['全部','立绘','原画','卡面','国服','繁中','国际服']);
+ options('pills','kind','图源',['全部','立绘','原画','轻装','卡面','国服','繁中','国际服']);
  options('pills','type','稀有度',['不限','MR','UR','SSR','SR','R']);
  for(const [k,label] of [['country','阵营'],['hull','定位']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
  function refreshSheet(){
@@ -122,6 +126,7 @@ async function start(data){
  function render(keep=0){
   const f=filters,more=[f.country,f.hull].filter(x=>x!=='全部'),active=more.length>0||f.type!=='不限'||f.kind!=='全部'||!!search.value.trim();
   $('feature').hidden=tab!=='ships'||active;
+  $('editionNote').hidden=f.kind!=='轻装';
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',String(b.dataset.tab===tab));
   $('refine').classList.toggle('on',!!more.length);
   $('refine').lastChild.textContent=more.length?'筛选 '+more.length:'筛选';
@@ -151,11 +156,12 @@ async function start(data){
   limit=Math.min(faces.length,count+n);
   for(;count<limit;count++){
    const list=faces[count],o=list[0],s=owner(o),group=tab==='ships',entry=el('article'),b=el('button',null,'card'),tile=el('span',null,'tile'),img=new Image();
-   tile.append(img);if(group&&filters.kind==='全部'||o.kind==='卡面')img.className='cardshot';else img.className='fit';
+   tile.append(img);if(group&&filters.kind==='全部'&&!o.light||o.kind==='卡面')img.className='cardshot';else img.className='fit';
+   if(group&&list.some(v=>v.light)&&filters.kind==='全部')tile.append(el('span','有轻装','editionTag'));
    display(img,o,true,ok=>{if(!ok)tile.append(el('small','点击重试'))});
    tile.append(el('em',group?s.rarity+' · '+s.hull:names(o)));
    b.append(tile,el('b',s.name),el('small',group?[s.name===s.en?'':s.en,list.length+' 幅'].filter(Boolean).join(' · '):[s.rarity,names(o)].join(' · ')));
-   b.onclick=()=>open(group&&filters.kind==='全部'?(list.find(v=>v.kind==='立绘')||o):o,group?list:flat);
+   b.onclick=()=>open(group&&filters.kind==='全部'?(list.find(v=>v.kind==='立绘')||o):o,group&&filters.kind!=='轻装'?list:flat);
    const fav=el('button',null,'fav');fav.innerHTML='<svg><use href="#heart"/></svg>';fav.dataset.id=o.id;mark(fav,o);fav.onclick=()=>toggle(o);
    entry.append(b,fav);grid.append(entry);
   }
@@ -177,8 +183,18 @@ async function start(data){
  viewer.querySelector('.links').append(zoomIn);viewer.append(zoomOut);
  zoomIn.onclick=()=>{resetView();viewer.classList.add('focus')};
  zoomOut.onclick=()=>{resetView();viewer.classList.remove('focus')};
- function show(){
-  const o=seq[pos],s=owner(o);resetView();
+ let current=null;
+ function show(o=seq[pos]){
+  current=o;
+  const s=owner(o),other=counterpart(s,o);resetView();
+  $('edition').hidden=!other;
+  $('edition').textContent=o.light?'看国服':'看轻装';
+  $('edition').onclick=()=>{
+   if(!other)return;
+   const target=seq.indexOf(other);
+   if(target>=0)pos=target;
+   show(other);
+  };
   recent=[o,...recent.filter(v=>v!==o)].slice(0,120);save('recent',recent);
   if(tab==='recent')dirty=true;
   $('title').textContent=s.name+' · '+names(o);
@@ -199,11 +215,11 @@ async function start(data){
    try{
     const r=await fetch(downloads.path(o.pic),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
     if(!r.ok)throw Error();const blob=await r.blob();
-    if(!blob.type.startsWith('image/')||!viewer.open||seq[pos]!==o)return;
-    const a=el('a');a.href=URL.createObjectURL(blob);a.download=s.name+'-'+o.kind+'.'+(blob.type.split('/')[1]||'png');
+    if(!blob.type.startsWith('image/')||!viewer.open||current!==o)return;
+    const a=el('a');a.href=URL.createObjectURL(blob);a.download=s.name+'-'+(o.light?'轻装-国际服':o.kind)+'.'+(blob.type.split('/')[1]||'png');
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-   }catch{if(seq[pos]===o)dl.textContent='重试下载'}
-   finally{if(seq[pos]===o){dl.disabled=false;if(dl.textContent==='准备中')dl.textContent='下载'}}
+   }catch{if(current===o)dl.textContent='重试下载'}
+   finally{if(current===o){dl.disabled=false;if(dl.textContent==='准备中')dl.textContent='下载'}}
   };
   const img=new Image();img.id='art';img.draggable=false;img.fetchPriority='high';
   $('art').replaceWith(img);$('notice').hidden=false;$('notice').textContent='正在打开静图…';
@@ -223,8 +239,8 @@ async function start(data){
   $('compare').onclick=()=>compare(s,o);
   const from=Math.max(0,Math.min(seq.length-13,pos-6));
   for(let i=from;i<Math.min(from+13,seq.length);i++){
-   const item=seq[i],btn=el('button'),mini=new Image();display(mini,item);mini.loading='eager';
-   btn.append(mini,el('span',owner(item).id===s.id?item.kind:owner(item).name));
+   const item=i===pos?o:seq[i],btn=el('button'),mini=new Image();display(mini,item);mini.loading='eager';
+   btn.append(mini,el('span',filters.kind==='轻装'||owner(item).id!==s.id?owner(item).name:item.light?'轻装':item.kind));
    btn.setAttribute('aria-current',String(pos===i));btn.title=owner(item).name+' · '+names(item);
    btn.onclick=()=>{pos=i;show()};strip.append(btn);
   }
@@ -238,7 +254,8 @@ async function start(data){
  function compare(s,o){
   const list=s.outfits;
   for(const sel of [left,right])sel.replaceChildren(...list.map(p=>new Option(names(p),p.id)));
-  left.value=o.id;right.value=(list.find(p=>p.kind===(o.kind==='立绘'?'原画':'立绘'))||list.find(p=>p!==o)).id;
+  const pair=(o.light||o.kind==='国服')&&counterpart(s,o);
+  left.value=o.id;right.value=(pair||list.find(p=>p.kind===(o.kind==='立绘'?'原画':'立绘'))||list.find(p=>p!==o)).id;
   $('compareTitle').textContent=s.name+' · 版本对比';
   const stage=$('compareStage'),toggle=$('compareMode');
   function describe(){
@@ -260,7 +277,7 @@ async function start(data){
   $('swap').onclick=()=>{[left.value,right.value]=[right.value,left.value];draw()};
   split.value=50;split.oninput();compareBox.showModal();draw();
  }
- $('like').onclick=()=>toggle(seq[pos]);$('exit').onclick=()=>viewer.close();
+ $('like').onclick=()=>toggle(current);$('exit').onclick=()=>viewer.close();
  $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
  viewer.onclose=()=>{
   stopAudio();viewer.classList.remove("focus");

@@ -2,7 +2,7 @@
 async function makeDownloads(data,all,owner){
  const $=id=>document.getElementById(id),button=$('cacheAll'),state=$('bulkState'),progress=$('meter');
  const shell='echo.bf851f053e.shell.2',store='echo.bf851f053e.media.2';
- const files=['index.html','echo.css?v=art2','echo.js?v=art2','downloads.js?v=art2','shelf.bin?v=art2','../inflate.js'];
+ const files=['index.html','echo.css?v=pair3','echo.js?v=pair3','downloads.js?v=pair3','shelf.bin?v=pair3','../inflate.js'];
  const list=Object.keys(data.media),audio=new Set(data.ships.map(s=>s.audio).filter(Boolean));
  const official=all.filter(o=>o.save),support=window.isSecureContext&&'caches' in window&&'serviceWorker' in navigator;
  const size=n=>(n/1e6).toFixed(1)+' MB',total=urls=>size(urls.reduce((s,k)=>s+data.media[k].size,0));
@@ -148,6 +148,12 @@ async function makeDownloads(data,all,owner){
   }catch{result.textContent=signal.aborted?'已取消。':'第 '+(count+1)+' 张未能打包，可先完成离线保存再试。'}
   finally{packing=null;zip.textContent=save.hidden?'准备官网图片 ZIP':'重新打包';busy()}
  };
- if(support&&controlled())try{saved=await readCache()}catch{}
+ if(support&&controlled())try{
+  saved=await readCache();
+  if(saved.size&&navigator.onLine&&!(await caches.match(files[2],{cacheName:shell}))){
+   // Update only the offline page and encrypted metadata. Media IDs remain stable.
+   limited(new AbortController().signal,setup).catch(()=>{});
+  }
+ }catch{}
  return {path};
 }

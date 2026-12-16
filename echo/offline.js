@@ -23,7 +23,7 @@ self.addEventListener('fetch',event=>{
    const r=await fetch(req);
    if(r.ok||r.status===304)return r;
   }catch{}
-  const saved=await caches.match(url.href,{cacheName:shell,ignoreSearch:true});
+  const saved=await caches.match(url.href,{cacheName:shell,ignoreSearch:url.pathname===entries[0]});
   return saved||Response.error();
  })());
 });

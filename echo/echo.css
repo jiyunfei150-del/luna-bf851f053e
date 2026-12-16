@@ -98,6 +98,10 @@ header h1{white-space:nowrap}.panelTitle,.pair,.versions{display:flex;align-item
 #bulk section button,#zipSave{width:100%;margin:6px 0}#zipBuild{background:var(--ice);color:var(--blue)}
 #forget{color:var(--muted);font-size:.8rem;min-height:30px}
 .versions{justify-content:center;margin-top:-6px;gap:4px}.versions button{min-height:33px;color:var(--blue);font-size:.82rem;padding:0 9px}
+#edition{background:var(--ice);padding:0 13px;min-height:30px;border-radius:20px}
+#editionNote{color:var(--muted);font-size:.8rem;margin:10px 0 0;border-left:3px solid #e5b5bf;padding-left:9px}
+.tile .editionTag{position:absolute;top:10px;left:10px;background:#8c2548ed;color:#fff;border-radius:20px;padding:3px 10px;font-size:12px}
+@media(max-width:380px){.versions{gap:0}.versions button,#edition{font-size:12px;padding:0 8px}}
 #outfits ul{list-style:none;padding:0;margin:14px 0}
 #outfits li{background:#fdf4f3;margin:7px 0;padding:10px 15px;border-radius:12px}
 #compareView{width:min(96%,980px);padding:15px;max-height:97dvh}
@@ -120,8 +124,9 @@ header h1{white-space:nowrap}.panelTitle,.pair,.versions{display:flex;align-item
 @media(max-width:520px){
  header{gap:1px}header button{width:36px}header h1{font-size:1.17rem}.brand{width:27px}
  #downloadAll{padding:0 9px}#pills .row:first-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0}
- #pills .row:first-child button{padding:0 7px;white-space:nowrap;flex:none}
+ #pills .row:first-child button{padding:0 clamp(3px,1.2vw,7px);white-space:nowrap;flex:none}
  #pills .row:first-child>span{display:none}
 }
 @media(max-width:365px){.brand{display:none}header h1{font-size:1.06rem;margin-left:0}header button{width:33px}#downloadAll{font-size:12px;padding:0 7px}#pills .row:first-child button{padding:0 5px}}
+@media(max-width:365px){#pills .row:first-child button{padding:0 3px;font-size:12px}}
 @media(orientation:landscape) and (max-height:550px){.versions{margin:0;flex-direction:column}#compareView{padding:7px 12px}#compareStage{height:calc(96dvh - 120px)}#compareInfo{display:none}}
