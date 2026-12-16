@@ -9,37 +9,41 @@ async function unlock(){
   $('hint').textContent='正在打开图鉴…';
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
-  const res=await fetch('shelf.bin?v=1',{credentials:'omit',redirect:'error'});
+  const res=await fetch('shelf.bin?v=art2',{credentials:'omit',redirect:'error'});
   if(!res.ok)throw Error('unavailable');
   const b=new Uint8Array(await res.arrayBuffer()),aad=new TextEncoder().encode('echo-v1');
   const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:aad},key,b.subarray(12));
-  start(JSON.parse(new TextDecoder().decode(payload)));
+  await start(JSON.parse(new TextDecoder().decode(payload)));
   $('gate').remove();$('app').hidden=false;
  }catch(err){
   $('hint').textContent=err.name==='OperationError'?'密钥不匹配，请使用这本图鉴的完整链接。':'图鉴暂时无法打开，请检查网络后重试。';
   $('retry').hidden=false;$('retry').onclick=()=>location.reload();
  }
 }
-function start(data){
+async function start(data){
  const {game,ships}=data,viewer=$('view'),grid=$('items'),search=$('q');
  const norm=x=>x.toLowerCase().normalize('NFKC').replace(/[\s·\-_.（）()]/g,'');
  document.title=game+' · 角色图鉴';document.querySelector('#app header h1').textContent=game;
  const all=[],byId=new Map(),owners=new Map();
  for(const s of ships){
-  s.text=norm([s.name,s.alias,s.py,s.abbr,s.en,s.country,s.hull,s.rarity,s.cv,s.proto].join(' '));
+  s.text=norm([s.name,s.alias,s.py,s.abbr,s.en,s.country,s.hull,s.rarity,s.cv,s.proto,...s.costumes].join(' '));
   for(const o of s.outfits){
    o.text=norm([o.kind,o.kind==='卡面'?'卡牌':'立绘'].join(' '));
    all.push(o);byId.set(o.id,o);owners.set(o.id,s);
   }
  }
- const owner=o=>owners.get(o.id),names=o=>o.kind==='立绘'?'图鉴立绘':o.kind==='卡面'?'角色卡面':o.kind+'官网';
+ const owner=o=>owners.get(o.id),names=o=>o.kind==='立绘'?'图鉴立绘':o.kind==='原画'?'角色原画':o.kind==='卡面'?'角色卡面':o.kind+'官网';
+ const downloads=await makeDownloads(data,all,owner);
  
  function display(img,o,small=true,done=()=>{}){
   
   const oRole=owner(o),card=oRole.outfits.find(x=>x.kind==='卡面');
   const backup=oRole.outfits.find(x=>x.save);
-  const paths=small?[...new Set([img.classList.contains('cardshot')?card.pic:o.thumb,o.pic,backup?.thumb].filter(Boolean))]:[o.pic];
-  if(img.id==='cover'&&o!==backup&&backup)paths.push(backup.pic);
+  const useCard=img.classList.contains('cardshot');
+  const primary=small&&useCard?card.pic:o.pic;
+  const stored=downloads.path(primary);
+  const paths=small?[...new Set([stored!==primary?stored:null,useCard?card.pic:o.thumb,downloads.path(o.pic),o.pic,backup?.thumb].filter(Boolean))]:[...new Set([stored,o.pic])];
+  if(img.id==='cover'&&o!==backup&&backup)paths.push(downloads.path(backup.pic));
   let i=0;
   if(small&&img.classList.contains('cardshot')&&o.kind!=='卡面')img.addEventListener('error',()=>img.classList.add('fit'),{once:true});
   img.loading=small?'lazy':'eager';img.referrerPolicy='no-referrer';img.decoding='async';
@@ -82,7 +86,7 @@ function start(data){
   }
   $(root).append(line);
  }
- options('pills','kind','图源',['全部','立绘','卡面','国服','繁中','国际服']);
+ options('pills','kind','图源',['全部','立绘','原画','卡面','国服','繁中','国际服']);
  options('pills','type','稀有度',['不限','MR','UR','SSR','SR','R']);
  for(const [k,label] of [['country','阵营'],['hull','定位']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
  function refreshSheet(){
@@ -185,7 +189,7 @@ function start(data){
   stopAudio();$('listen').hidden=!s.audio;
   $('listen').onclick=async()=>{
    if(audio){stopAudio();return}
-   const instance=audio=new Audio(s.audio);instance.onended=stopAudio;
+   const instance=audio=new Audio(downloads.path(s.audio));instance.onended=stopAudio;
    try{await instance.play();if(audio===instance)$('listen').textContent='暂停'}
    catch{if(instance===audio){stopAudio();$('listen').textContent='重试'}}
   };
@@ -193,7 +197,7 @@ function start(data){
   dl.onclick=async()=>{
    dl.disabled=true;dl.textContent='准备中';
    try{
-    const r=await fetch(o.pic,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+    const r=await fetch(downloads.path(o.pic),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
     if(!r.ok)throw Error();const blob=await r.blob();
     if(!blob.type.startsWith('image/')||!viewer.open||seq[pos]!==o)return;
     const a=el('a');a.href=URL.createObjectURL(blob);a.download=s.name+'-'+o.kind+'.'+(blob.type.split('/')[1]||'png');
@@ -206,10 +210,17 @@ function start(data){
   display(img,o,false,(ok,url)=>{
    if(!img.isConnected)return;
    $('notice').hidden=ok;
-   if(ok)$('original').href=url;
+   if(ok)$('original').href=url.startsWith('https:')?url:o.pic;
    else $('notice').textContent='图源暂时不可用，请点「资料」查看来源页。';
   });
   const strip=$('strip');strip.replaceChildren();
+  $('wardrobe').hidden=!s.costumes.length;
+  $('wardrobe').textContent='服装目录 · '+s.costumes.length;
+  $('wardrobe').onclick=()=>{
+   $('outfitTitle').textContent=s.name+' · 服装目录';
+   $('costumes').replaceChildren(...s.costumes.map(n=>el('li',n)));$('outfits').showModal();
+  };
+  $('compare').onclick=()=>compare(s,o);
   const from=Math.max(0,Math.min(seq.length-13,pos-6));
   for(let i=from;i<Math.min(from+13,seq.length);i++){
    const item=seq[i],btn=el('button'),mini=new Image();display(mini,item);mini.loading='eager';
@@ -220,6 +231,35 @@ function start(data){
   const selected=strip.querySelector('[aria-current=true]');
   strip.scrollLeft=selected.offsetLeft-strip.offsetLeft+(selected.clientWidth-strip.clientWidth)/2;
  }
+ const compareBox=$('compareView'),left=$('leftSelect'),right=$('rightSelect'),split=$('compareStage').querySelector('input');
+ $('outfitClose').onclick=()=>$('outfits').close();$('compareClose').onclick=()=>compareBox.close();
+ compareBox.onclose=()=>{for(const id of ['leftImg','rightImg']){$(id).removeAttribute('src')}};
+ split.oninput=()=>$('compareStage').style.setProperty('--cut',split.value+'%');
+ function compare(s,o){
+  const list=s.outfits;
+  for(const sel of [left,right])sel.replaceChildren(...list.map(p=>new Option(names(p),p.id)));
+  left.value=o.id;right.value=(list.find(p=>p.kind===(o.kind==='立绘'?'原画':'立绘'))||list.find(p=>p!==o)).id;
+  $('compareTitle').textContent=s.name+' · 版本对比';
+  const stage=$('compareStage'),toggle=$('compareMode');
+  function describe(){
+   const pair=stage.classList.contains('paired');
+   toggle.textContent=pair?'滑动对比':'并排看图';
+   $('compareInfo').textContent=pair?'按所选顺序显示两张完整图，点名称可换版本。':'拖动分隔线看差别，点版本名称可更换图片。';
+  }
+  toggle.onclick=()=>{stage.classList.toggle('paired');describe()};
+  stage.classList.add('paired');
+  function draw(){
+   describe();
+   for(const [id,sel,other] of [['leftImg',left,right],['rightImg',right,left]]){
+    for(const option of sel.options)option.disabled=option.value===other.value;
+    const img=new Image();img.id=id;img.draggable=false;$(id).replaceWith(img);
+    display(img,byId.get(+sel.value),false,ok=>{if(!ok&&img.isConnected&&compareBox.open)$('compareInfo').textContent='图片暂时无法打开，请换一个版本。'});
+   }
+  }
+  left.onchange=right.onchange=draw;
+  $('swap').onclick=()=>{[left.value,right.value]=[right.value,left.value];draw()};
+  split.value=50;split.oninput();compareBox.showModal();draw();
+ }
  $('like').onclick=()=>toggle(seq[pos]);$('exit').onclick=()=>viewer.close();
  $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
  viewer.onclose=()=>{
@@ -227,7 +267,7 @@ function start(data){
   const img=new Image();img.id='art';$('art').replaceWith(img);$('strip').replaceChildren();
   if(dirty){dirty=false;render(count)}
  };
- addEventListener('keydown',e=>{if(viewer.open){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
+ addEventListener('keydown',e=>{if(viewer.open&&!compareBox.open&&!$('outfits').open){if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)}});
  function distance(){const [a,b]=[...points.values()];return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
  stage.onpointerdown=e=>{
   if(e.button!==0)return;

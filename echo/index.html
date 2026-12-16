@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://oss.youzu.com https://oss.gtarcade.com; img-src 'self' data: https://www.gacha.gg https://oss.youzu.com https://oss.gtarcade.com; media-src https://oss.gtarcade.com; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>回响 · 私人图鉴</title><link rel="icon" href="data:,"><link rel="stylesheet" href="echo.css?v=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'self' https://www.gacha.gg https://oss.youzu.com https://oss.gtarcade.com; img-src 'self' data: https://www.gacha.gg https://oss.youzu.com https://oss.gtarcade.com; media-src 'self' blob: https://oss.gtarcade.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>回响 · 私人图鉴</title><link rel="icon" href="data:,"><link rel="stylesheet" href="echo.css?v=art2">
 </head>
 <body>
 <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -25,7 +25,7 @@
 </svg>
 <main id="gate"><svg><use href="#crest"/></svg><h1>私人图鉴</h1><p id="hint" role="status">请使用完整的私人链接或专属二维码打开。</p><button hidden id="retry">重新加载</button></main>
 <main id="app" hidden>
- <header><svg class="brand"><use href="#crest"/></svg><h1>回响图鉴</h1><button id="about" aria-label="来源与使用说明"><svg><use href="#info"/></svg></button><button id="mix" aria-label="在当前结果中随机看一张"><svg><use href="#shuffle"/></svg></button><button id="closeVault" aria-label="锁定"><svg><use href="#lock"/></svg></button></header>
+ <header><svg class="brand"><use href="#crest"/></svg><h1>回响图鉴</h1><button id="downloadAll"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>全部下载</button><button id="about" aria-label="来源与使用说明"><svg><use href="#info"/></svg></button><button id="mix" aria-label="在当前结果中随机看一张"><svg><use href="#shuffle"/></svg></button><button id="closeVault" aria-label="锁定"><svg><use href="#lock"/></svg></button></header>
  <section id="feature">
   <button id="hero"><span class="dial"></span><img id="cover" alt=""><span class="copy"><small id="flag"></small><strong id="heroName"></strong><span id="heroSub"></span></span></button>
   <div id="dots"></div>
@@ -42,17 +42,38 @@
  <div class="top"><button id="exit" aria-label="关闭大图"><svg><use href="#x"/></svg></button><div><b id="title"></b><small id="sub"></small></div><button id="like" aria-label="收藏"><svg><use href="#heart"/></svg></button></div>
  <div id="stage"><img id="art" alt="" draggable="false"><p id="notice" role="status"></p></div>
  <div class="controls">
+  <div class="versions"><button id="compare">对比版本</button><button id="wardrobe" hidden>服装目录</button></div>
   <div id="strip"></div>
   <div class="links"><button id="listen" class="main" hidden>试听</button><button id="save" hidden>下载</button><a id="original" target="_blank" rel="noreferrer noopener">查看原图</a><a id="source" target="_blank" rel="noreferrer noopener">资料</a></div>
   <div class="foot"><button id="prev">上一张</button><small id="position"></small><button id="next">下一张</button></div>
  </div>
 </dialog>
+<dialog id="outfits" aria-labelledby="outfitTitle">
+ <div class="panelTitle"><h2 id="outfitTitle">服装目录</h2><button aria-label="关闭目录" id="outfitClose"><svg><use href="#x"/></svg></button></div>
+ <ul id="costumes"></ul><p>来源页列出了服装名，未提供对应图片。下方的不同版本不代表不同服装。</p>
+</dialog>
+<dialog id="compareView" aria-labelledby="compareTitle">
+ <div class="panelTitle"><h2 id="compareTitle">版本对比</h2><button id="compareMode">滑动对比</button><button aria-label="关闭对比" id="compareClose"><svg><use href="#x"/></svg></button></div>
+ <div id="compareStage"><img id="leftImg" alt=""><img id="rightImg" alt=""><span></span><input aria-label="拖动分隔线对比两张图" type="range" min="0" max="100" value="50"></div>
+ <div class="pair"><select id="leftSelect" aria-label="左侧版本"></select><button id="swap">互换</button><select id="rightSelect" aria-label="右侧版本"></select></div>
+ <p id="compareInfo" role="status">左右拖动看差别，点下方名称更换版本。</p>
+</dialog>
+<dialog id="bulk" aria-labelledby="bulkTitle">
+ <div class="panelTitle"><h2 id="bulkTitle">全部下载</h2><button aria-label="关闭下载面板" id="bulkClose"><svg><use href="#x"/></svg></button></div>
+ <section><h3>整本离线</h3><p id="offlineInfo"></p>
+  <progress id="meter" value="0" max="1"></progress><p id="bulkState" role="status"></p>
+  <button class="main" id="cacheAll">下载整本图鉴</button><button id="forget" hidden>清除这本图鉴的离线缓存</button>
+  <small>用同一浏览器打开原私人链接。目录加密，公开图片与试听音频缓存未另加密。浏览器实际占用可能明显大于流量，清理网站数据会丢失缓存。</small></section>
+ <section><h3>保存到手机文件夹</h3><p id="zipInfo"></p>
+  <button id="zipBuild">准备官网图片 ZIP</button><a id="zipSave" class="main" download hidden>保存 ZIP</a>
+  <p id="zipState" role="status"></p><small>ZIP 未加密，不含私人链接。其余图源仅支持离线看或打开原图长按保存。</small></section>
+</dialog>
 <dialog id="credits"><h2>关于图鉴</h2>
- <p id="description"></p><p>静图来自公开图鉴，联网按需加载。在大图中双击放大，左右滑动切换，点「查看原图」可在来源页长按保存。</p>
+ <p id="description"></p><p>静图默认联网加载，也可以选择整本离线。双击放大，左右滑动切换，点「查看原图」可在来源页长按保存。</p>
  <p>同一角色的不同来源可能是相同画稿，数量按来源分别统计。部分条目仅有英文名。带「试听」的角色有官网音频，本版不含游戏动作。</p>
  <p>目录独立加密，密钥只在本地使用。查看图片时来源站会收到图片请求；收藏和最近记录保存在当前浏览器。请勿转发私人链接。</p>
  <p id="references">资料与图源：</p>
  <button id="dismiss" class="main">知道了</button>
 </dialog>
-<script src="echo.js?v=1"></script>
+<script src="downloads.js?v=art2"></script><script src="echo.js?v=art2"></script>
 </body></html>

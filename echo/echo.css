@@ -86,3 +86,42 @@ body:has(dialog[open]){overflow:hidden}dialog{border:none;border-radius:23px;pad
 #view:not(.focus) #unfocus{display:none}
 @media(max-width:440px){.row button{padding:4px 9px}#view .links a,#view .links button{font-size:13px;min-height:40px;padding:0 10px}#heroSub{font-size:.73rem}.copy small{font-size:.72rem}#strip{gap:6px}}
 @media(max-width:360px){#view .links a,#view .links button{font-size:12px;padding:0 7px}#view .links{gap:4px}#pills .row{gap:3px}#pills button{padding:3px 7px}}
+#downloadAll{width:auto;gap:4px;color:var(--blue);background:var(--ice);padding:0 12px;border-radius:22px;min-height:36px;font-size:.84rem}
+#downloadAll svg{width:16px;height:16px}#downloadAll.busy{background:var(--blue);color:white}
+header h1{white-space:nowrap}.panelTitle,.pair,.versions{display:flex;align-items:center;gap:10px}
+.panelTitle{justify-content:space-between}.panelTitle button{width:42px;background:#fbf2f2;border-radius:50%;flex-shrink:0}
+.panelTitle h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bulk section{margin:14px 0 0;border-top:1px solid var(--line);padding-top:15px}
+#bulk h3{margin:0;font-size:1.02rem}#bulk p,#outfits p,#compareInfo{font-size:.87rem;color:var(--muted);margin:7px 0 10px}
+#bulk small{display:block;margin-top:10px;line-height:1.65;font-size:.77rem}
+#bulk progress{width:100%;height:8px;accent-color:var(--blue);display:block;margin:12px 0}
+#bulk section button,#zipSave{width:100%;margin:6px 0}#zipBuild{background:var(--ice);color:var(--blue)}
+#forget{color:var(--muted);font-size:.8rem;min-height:30px}
+.versions{justify-content:center;margin-top:-6px;gap:4px}.versions button{min-height:33px;color:var(--blue);font-size:.82rem;padding:0 9px}
+#outfits ul{list-style:none;padding:0;margin:14px 0}
+#outfits li{background:#fdf4f3;margin:7px 0;padding:10px 15px;border-radius:12px}
+#compareView{width:min(96%,980px);padding:15px;max-height:97dvh}
+#compareStage{position:relative;height:clamp(170px,calc(92dvh - 182px),840px);margin:10px 0;border-radius:16px;background:radial-gradient(ellipse,#fff,#f4e8e7);overflow:hidden;--cut:50%;isolation:isolate}
+#compareStage img,#compareStage input{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;margin:0}
+#leftImg{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#rightImg{clip-path:inset(0 0 0 var(--cut))}
+#compareStage span{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:white;box-shadow:0 0 5px #46122377}
+#compareStage span:after{content:'‹  ›';display:grid;place-items:center;position:absolute;top:50%;width:42px;height:42px;border-radius:50%;transform:translate(-50%,-50%);background:var(--blue);color:white;font-size:22px;box-shadow:0 2px 8px #69203738}
+#compareStage input{appearance:none;opacity:0;cursor:ew-resize;touch-action:none}
+#compareStage input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#compareStage:focus-within{outline:2px solid #c84d6c}
+#compareMode{width:auto;padding:0 12px;min-height:36px;border-radius:18px;margin-left:auto;color:var(--blue);font-size:.81rem}
+#compareStage.paired{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#ecd9dd}
+#compareStage.paired img{position:static;clip-path:none;min-height:0;min-width:0;background:radial-gradient(ellipse,#fff,#f4e8e7)}
+#compareStage.paired span,#compareStage.paired input{display:none}
+@media(max-aspect-ratio:9/10){#compareStage.paired{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+.pair select{min-width:0;flex:1;border-radius:12px;background:#fcf4f4;color:var(--blue);padding:0 8px;border:1px solid var(--line);height:43px;font-size:14px}
+.pair button{color:var(--blue);padding:0 5px}#compareInfo{text-align:center;margin:9px 0 0;font-size:.8rem}
+@media(max-width:520px){
+ header{gap:1px}header button{width:36px}header h1{font-size:1.17rem}.brand{width:27px}
+ #downloadAll{padding:0 9px}#pills .row:first-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0}
+ #pills .row:first-child button{padding:0 7px;white-space:nowrap;flex:none}
+ #pills .row:first-child>span{display:none}
+}
+@media(max-width:365px){.brand{display:none}header h1{font-size:1.06rem;margin-left:0}header button{width:33px}#downloadAll{font-size:12px;padding:0 7px}#pills .row:first-child button{padding:0 5px}}
+@media(orientation:landscape) and (max-height:550px){.versions{margin:0;flex-direction:column}#compareView{padding:7px 12px}#compareStage{height:calc(96dvh - 120px)}#compareInfo{display:none}}
