@@ -288,13 +288,13 @@ unlock();
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
  const name='jiangdong-163-v1';
- const files=['./','index.html','atlas.css','atlas.js','shelf.bin',...all.flatMap(o=>[o.pic,o.thumb])];
+ const files=['./','index.html','atlas.css','atlas.js?v=html1','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent='28 位角色 · 101 幅高清图和缩略图，约 '+readable(data.size);
  $('zipInfo').textContent='按角色分文件夹，约 '+readable(all.reduce((n,o)=>n+o.size,0));
  const worker='serviceWorker' in navigator&&location.protocol!=='file:'?navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>null):Promise.resolve(null);
- const disable=flag=>{busy=flag;for(const id of ['cacheAll','forget','zipBuild'])$(id).disabled=flag};
+ const disable=flag=>{busy=flag;for(const id of ['cacheAll','forget','zipBuild','htmlBuild'])$(id).disabled=flag};
  $('downloadAll').onclick=async()=>{
   $('bulk').showModal();
   if(!('caches' in window)||!await worker){$('cacheAll').hidden=true;$('bulkState').textContent='此浏览器暂不支持离线缓存，可下载 ZIP。';return}
@@ -318,6 +318,45 @@ function setupDownloads(data,all,owner,bytesOf){
   }catch{$('bulkState').textContent='缓存未完成，请检查网络和剩余空间后重试。'}
   finally{$('forget').hidden=false;disable(false)}
  };
+ let htmlUrl=null;
+ const htmlButton=$('htmlBuild'),htmlSave=$('htmlSave'),htmlState=$('htmlState');
+ function b64(bytes){
+  let out='';
+  for(let i=0;i<bytes.length;i+=24576)out+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)));
+  return out;
+ }
+ htmlButton.onclick=async()=>{
+   if(busy)return;
+   if(htmlUrl){htmlSave.click();return}
+   disable(true);htmlButton.textContent='正在准备…';
+   htmlState.textContent='正在载入离线模板…';
+   try{
+     const [before,after]=JSON.parse(new TextDecoder().decode(await bytesOf('folio.bin')));
+     const files=all.flatMap(o=>[o.pic,o.thumb]),items=Array(files.length);
+     let next=0,finished=0;
+     const worker=async()=>{
+       while(next<files.length){
+         const i=next++,f=files[i],b=new Uint8Array(await bytesOf(f));
+         const piece=(i?',':'')+JSON.stringify(f)+':"'+b64(b)+'"';
+         items[i]=new Blob([piece]);
+         htmlState.textContent='正在打包 '+Math.floor(++finished/2)+' / '+all.length+' 幅高清图';
+       }
+     };
+     const outcomes=await Promise.allSettled([worker(),worker(),worker(),worker()]);
+     if(outcomes.some(r=>r.status!=='fulfilled'))throw Error('unavailable');
+     const html=new Blob([before,'{',...items,'}',after],{type:'text/html;charset=utf-8'});
+     htmlUrl=URL.createObjectURL(html);htmlSave.href=htmlUrl;
+     htmlButton.textContent='保存 HTML 到设备';
+     htmlState.textContent='已就绪 · 101 幅 · '+readable(html.size)+'。若浏览器没有自动下载，请点上方保存。';
+     htmlSave.click();
+   }catch{
+     htmlButton.textContent='重试下载 HTML';
+     htmlState.textContent='部分文件暂时没能读取，请保持网络连接并重试。';
+   }finally{disable(false)}
+ };
+ if(new URLSearchParams(location.search).get('download')==='html'){
+   setTimeout(()=>{$('downloadAll').click();htmlButton.click()},0);
+ }
  const table=Uint32Array.from({length:256},(_,v)=>{for(let j=0;j<8;j++)v=(v>>>1)^((v&1)?0xedb88320:0);return v});
  const crc=b=>{let c=-1;for(const n of b)c=(c>>>8)^table[(c^n)&255];return (c^-1)>>>0};
  const pack=(...items)=>{const a=[];for(const [n,size] of items)for(let j=0;j<size;j++)a.push((n>>>(j*8))&255);return Uint8Array.from(a)};
