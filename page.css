@@ -189,7 +189,11 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #viewer.clean #statusBar{display:none}
 #filters{display:grid;gap:5px;padding:8px 10px;border:1px solid var(--line);border-radius:16px;background:#fffdfc;margin:-3px 0 12px}
 #filters>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-#viewOptions:has(#light:not([hidden])){gap:4px;flex-wrap:wrap}
+#viewOptions:has(:is(#light,#wardrobe):not([hidden])){gap:4px;flex-wrap:wrap}
+.layer-badge.jump-layer{pointer-events:auto;min-width:54px;padding:4px 9px;font-weight:600}
+.layer-badge{position:absolute;bottom:8px;left:8px;background:#fff9f2eb;color:#89284c;font-size:11px;letter-spacing:.08em;line-height:1.7;padding:0 7px;border-radius:8px;pointer-events:none}
+#viewOptions:has(#wardrobe:not([hidden])) #scenes{max-width:clamp(72px,calc(100vw - 277px),134px)}
+@media(max-width:425px){#viewOptions:has(#wardrobe:not([hidden])) button{padding:4px 6px}#viewOptions:has(#wardrobe:not([hidden])):has(#light:not([hidden])) #scenes{max-width:86px}}
 #viewOptions:has(#light:not([hidden])) #scenes{max-width:clamp(72px,calc(100vw - 267px),134px)}
 @media(max-width:390px){#viewOptions:has(#light:not([hidden])) button{padding:4px 6px}#filters>div:last-child button{padding:0 3px}}
 #filters>div>span{color:#81737b;font-size:12px;margin:0 5px 0 2px;white-space:nowrap}

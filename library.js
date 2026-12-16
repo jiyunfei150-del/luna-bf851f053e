@@ -52,6 +52,7 @@ function clearMovie(){
  if(model){model.atlas.dispose();model=null}
  controls.hidden=true;stage.dataset.mode='still';highlightAction();
  $('light').setAttribute('aria-pressed','false');
+ $('wardrobe').setAttribute('aria-pressed','false');
 }
 function release(){
  $('downloadButton').disabled=true;
@@ -314,11 +315,13 @@ async function loadSceneParts(){
 }
 function applyTrim(k){
  if(!model)return;
- const names=facet(k)?.light;
- model.trim=names&&$('light').getAttribute('aria-pressed')==='true'
-   ?model.body.slots.filter(slot=>names.includes(slot.data.name)):null;
- const detail=facet(k)?.lightInfo||'配饰';
- $('subtitle').textContent=position()+(model.trim?'轻装 · '+detail:'动态 · '+model.acts.length+' 个动作');
+ const f=facet(k),selected=id=>$(id).getAttribute('aria-pressed')==='true';
+ const inner=!!f?.inner?.length&&selected('wardrobe'),extra=!!f?.light?.length&&selected('light');
+ const names=new Set([...(inner?f.inner:[]),...(extra?f.light:[])]);
+ const slots=model.body.slots.filter(slot=>names.has(slot.data.name));
+ model.trim=names.size&&slots.length===names.size?slots:null;
+ const detail=[inner?'轻装 · 贴身衣物':'',extra?'配饰 · '+(f.lightInfo||'饰品'):''].filter(Boolean).join(' / ');
+ $('subtitle').textContent=position()+(model.trim?detail:'动态 · '+model.acts.length+' 个动作');
  tickTime=0;
 }
 function highlightAction(){
@@ -355,13 +358,16 @@ function present(k,stamp){
   $('quality').textContent='看静图';status('正在加载动态…');
   motion(k,stamp,motionLoad.signal,name);
  };
- $('light').title='切换轻装：'+(facet(k)?.lightInfo||'配饰');
- $('light').onclick=()=>{
-  if(!playable||stamp!==token||!facet(k)?.light?.length)return;
-  const btn=$('light'),on=btn.getAttribute('aria-pressed')!=='true';
-  btn.setAttribute('aria-pressed',String(on));
-  if(model)applyTrim(k);else if(!motionLoad&&on)startTrack('idle');
- };
+ $('light').title='切换配饰：'+(facet(k)?.lightInfo||'配饰');
+ for(const [id,field] of [['light','light'],['wardrobe','inner']]){
+  const btn=$(id);
+  btn.onclick=()=>{
+   if(!playable||stamp!==token||!facet(k)?.[field]?.length)return;
+   const on=btn.getAttribute('aria-pressed')!=='true';
+   btn.setAttribute('aria-pressed',String(on));
+   if(model)applyTrim(k);else if(!motionLoad&&on)startTrack('idle');
+  };
+ }
  $('interact').onclick=()=>startTrack('click');
  $('crop').onclick=()=>startTrack(facet(k)?.track);
  $('quality').onclick=()=>{
@@ -427,7 +433,7 @@ for(const [t,[name,ic]] of Object.entries(info)){
  const b=document.createElement('button');b.innerHTML=icon(ic)+'<span>'+name+'</span>';b.dataset.tab=t;b.onclick=()=>go(t);$('tabs').append(b)
 }
 const forms={all:'全部',base:'初始',eight:'8 星',ten:'丽人·10星',skin:'皮肤',other:'其他'};
-const actions={all:'全部',live:'可动',click:'互动',zoom:'特写',both:'两者都有',light:'轻装',still:'仅静图'};
+const actions={all:'全部',live:'可动',click:'互动',zoom:'特写',both:'两者都有',light:'轻装',ornament:'配饰',still:'仅静图'};
 let formFilter='all',actionFilter='all';
 const facet=k=>rows[k]?.[11];
 const formLabel=k=>{
@@ -437,6 +443,8 @@ const formLabel=k=>{
 const shortLabel=k=>formLabel(k).replace('丽人·10星','丽人').replace('8 星','8星');
 function supports(k,action){
  const f=facet(k),live=!!rows[k][10]?.[3];
+ if(action==='light')return !!f?.inner?.length;
+ if(action==='ornament')return !!f?.light?.length;
  return action==='all'||(action==='live'?live:action==='still'?!live:
   action==='both'?f?.click&&f?.zoom:f?.[action]);
 }
@@ -451,7 +459,7 @@ for(const arr of characters.values()){
  for(const k of arr){
   const f=facet(k);if(!f)continue;
   details[k].search+=' '+norm([formLabel(k),f.form==='ten'?'丽人形态 十星 10星':f.form==='eight'?'八星':'',
-   f.form==='skin'?'时装 换装':'',f.light?'轻装':'',f.click?'互动':'',f.zoom?'特写':'',supports(k,'live')?'动态 可动':'仅静图'].join(' '));
+   f.form==='skin'?'时装 换装':'',f.inner?'轻装 贴身':'',f.light?'配饰':'',f.click?'互动':'',f.zoom?'特写':'',supports(k,'live')?'动态 可动':'仅静图'].join(' '));
  }
 }
 const panel=$('filters');
@@ -508,6 +516,15 @@ function describeCard(button,arr,group){
   note.textContent=[...new Set(arr.map(shortLabel))].join(' · ');
  }else{
   note.textContent=[formLabel(k),f.click?'互动':'',f.zoom?(f.inferred?'特写*':'特写'):'',!f.click&&!f.zoom?(supports(k,'live')?'可动':'仅静图'):''].filter(Boolean).join('  /  ');
+ }
+ if(arr.some(id=>facet(id)?.inner?.length)){
+  const label=document.createElement('span');label.className='layer-badge';label.textContent='轻装';
+  if(group){
+   label.textContent='轻装 ›';label.title='查看支持轻装的版本';
+   label.classList.add('jump-layer');
+   label.onclick=e=>{e.stopPropagation();const list=arr.filter(id=>facet(id)?.inner?.length);open(list[0],list)};
+  }
+  button.querySelector('.tile')?.append(label);
  }
  button.append(note);
 }
@@ -989,6 +1006,8 @@ function selectArt(k){
  refreshSound();
  $('viewOptions').hidden=!pose;
  $('light').hidden=!facet(k)?.light?.length;
+ $('wardrobe').hidden=!facet(k)?.inner?.length;
+ $('wardrobe').setAttribute('aria-pressed','false');
  $('light').setAttribute('aria-pressed','false');
  photo.style.cssText='';
  if(!pose){backdrop.replaceChildren();return}
@@ -1107,7 +1126,7 @@ render();
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
   if(revision&&(!/^[a-f0-9]{40}$/.test(revision)||id==='catalog'))throw Error('Bad media revision');
   const base=revision?'https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/'+revision+'/':'';
-  const path=id==='catalog'?'catalog.bin?v=trim8':base+'v/'+id[0]+'/'+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=layer9':base+'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});
