@@ -308,6 +308,8 @@ function paint(t){
     const cam=renderer.camera;cam.position.set(cx,cy,0);cam.setViewport(w/scale,h/scale);
     const gl=context.gl;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     updatePose(model,nowAt);cameraStep(model);
+    // Setup pose restores the original opacity before every frame.
+    if(model.trim)for(const slot of model.trim)slot.color.a=0;
     renderer.begin();
     try{
      for(const p of model.parts||[])if(!p.front)drawPart(p);

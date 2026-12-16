@@ -51,6 +51,7 @@ function clearMovie(){
  cancelAnimationFrame(frame);frame=0;tickTime=0;nowAt=0;
  if(model){model.atlas.dispose();model=null}
  controls.hidden=true;stage.dataset.mode='still';highlightAction();
+ $('light').setAttribute('aria-pressed','false');
 }
 function release(){
  $('downloadButton').disabled=true;
@@ -181,6 +182,8 @@ function paint(t){
     const cam=renderer.camera;cam.position.set(cx,cy,0);cam.setViewport(w/scale,h/scale);
     const gl=context.gl;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     updatePose(model,nowAt);cameraStep(model);
+    // Setup pose restores the original opacity before every frame.
+    if(model.trim)for(const slot of model.trim)slot.color.a=0;
     renderer.begin();
     try{
      for(const p of model.parts||[])if(!p.front)drawPart(p);
@@ -253,7 +256,7 @@ async function motion(k,stamp,signal,requested){
   model={...hero,reference:rows[k][12]?.box,fit:rows[k][12]?.fit,parts:[],onChange:()=>{
    layoutStage();syncSound(voiceKind(),true);highlightAction();
   }};
-  modes.replaceChildren();
+  applyTrim(k);modes.replaceChildren();
   hero.acts.forEach((a,i)=>{
    const option=new Option(actionLabel(a,f?.track,f?.inferred),String(i));
    option.dataset.track=a.name;modes.add(option);
@@ -309,6 +312,13 @@ async function loadSceneParts(){
  backdrop.querySelectorAll('img').forEach(im=>im.hidden=true);
  layoutStage();
 }
+function applyTrim(k){
+ if(!model)return;
+ const names=facet(k)?.light;
+ model.trim=names&&$('light').getAttribute('aria-pressed')==='true'
+   ?model.body.slots.filter(slot=>names.includes(slot.data.name)):null;
+ tickTime=0;
+}
 function highlightAction(){
  const track=model?.action?.name;
  $('interact').setAttribute('aria-pressed',String(track==='click'));
@@ -342,6 +352,12 @@ function present(k,stamp){
   motionLoad=new AbortController();
   $('quality').textContent='看静图';status('正在加载动态…');
   motion(k,stamp,motionLoad.signal,name);
+ };
+ $('light').onclick=()=>{
+  if(!playable||stamp!==token||!facet(k)?.light?.length)return;
+  const btn=$('light'),on=btn.getAttribute('aria-pressed')!=='true';
+  btn.setAttribute('aria-pressed',String(on));
+  if(model)applyTrim(k);else if(!motionLoad&&on)startTrack('idle');
  };
  $('interact').onclick=()=>startTrack('click');
  $('crop').onclick=()=>startTrack(facet(k)?.track);
@@ -408,7 +424,7 @@ for(const [t,[name,ic]] of Object.entries(info)){
  const b=document.createElement('button');b.innerHTML=icon(ic)+'<span>'+name+'</span>';b.dataset.tab=t;b.onclick=()=>go(t);$('tabs').append(b)
 }
 const forms={all:'全部',base:'初始',eight:'8 星',ten:'丽人·10星',skin:'皮肤',other:'其他'};
-const actions={all:'全部',live:'可动',click:'互动',zoom:'特写',both:'两者都有',still:'仅静图'};
+const actions={all:'全部',live:'可动',click:'互动',zoom:'特写',both:'两者都有',light:'轻装',still:'仅静图'};
 let formFilter='all',actionFilter='all';
 const facet=k=>rows[k]?.[11];
 const formLabel=k=>{
@@ -432,7 +448,7 @@ for(const arr of characters.values()){
  for(const k of arr){
   const f=facet(k);if(!f)continue;
   details[k].search+=' '+norm([formLabel(k),f.form==='ten'?'丽人形态 十星 10星':f.form==='eight'?'八星':'',
-   f.form==='skin'?'时装 换装':'',f.click?'互动':'',f.zoom?'特写':'',supports(k,'live')?'动态 可动':'仅静图'].join(' '));
+   f.form==='skin'?'时装 换装':'',f.light?'轻装':'',f.click?'互动':'',f.zoom?'特写':'',supports(k,'live')?'动态 可动':'仅静图'].join(' '));
  }
 }
 const panel=$('filters');
@@ -606,7 +622,7 @@ async function voiceTx(mode,callback){
  });
 }
 const voiceKey=id=>pack.index[id][2];
-const voiceVersion=()=>[pack.size,Object.keys(pack.index).length,voiceKey(Object.keys(pack.index)[0])].join(':');
+const voiceVersion=()=>pack.cacheTag||[pack.size,Object.keys(pack.index).length,voiceKey(Object.keys(pack.index)[0])].join(':');
 const cacheAuth=id=>new TextEncoder().encode(voiceVersion()+'-'+voiceKey(id));
 async function rememberSource(file,signal,progress){
  const ids=Object.keys(pack.index),batch=16;
@@ -790,12 +806,12 @@ function voiceKind(){
 function refreshSound(){
  const any=voiceList('idle').length||Object.keys(facet(current)?.voice||{}).length;
  soundButton.textContent=muted?'已静音':!hasAudio()?'配音':!any?'无配音':'配音开';
- const source=soundFile?'已连接本机安装包。':cacheReady?'已连接本机配音。':pack.remote?'已连接加密配音。':'请选择 10014 版安装包，无需安装。仅在本机读取，不上传。';
+ const source=soundFile?'已连接本机安装包。':cacheReady?'已连接本机配音。':pack.remote?'原声按需加载，无需选择安装包。':'请选择 10014 版安装包，无需安装。仅在本机读取，不上传。';
  $('soundInfo').textContent=source+(!any?'这个造型没有匹配的语音。':hasAudio()?'点开角色、切换造型或选择动作时，自动播放对应语音。':'');
- $('sourceLabel').textContent=soundFile||cacheReady?'更换安装包':'选择本机安装包';
- $('sourceLabel').hidden=!!pack.remote&&!soundFile&&!cacheReady;
+ $('sourceLabel').textContent=soundFile||cacheReady?'更换安装包':pack.remote?'改用本机安装包':'选择本机安装包';
+ $('sourceLabel').hidden=false;
  $('rememberVoice').hidden=!soundFile||cacheReady||!!saveJob;
- $('cacheNote').textContent=cacheNote||(!cacheReady&&soundFile?'可只保存匹配的配音，约 170 MB。保存后在同一浏览器重开不用再选文件。':'');
+ $('cacheNote').textContent=cacheNote||(!cacheReady&&soundFile?'可只保存匹配的配音，约 '+Math.ceil(Object.values(pack.index).reduce((s,v)=>s+v[1]+28,0)/1e6)+' MB。保存后在同一浏览器重开不用再选文件。':'');
  $('forgetVoice').hidden=!soundFile&&!cacheReady;
  $('forgetVoice').textContent=cacheReady||saveJob?'移除本机配音':'断开';
  $('muteVoice').textContent=muted?'打开配音':'静音';
@@ -823,7 +839,10 @@ async function syncSound(kind=voiceKind(),startAction=false){
  counters.set(sequenceKey,n+1);lastKind=kind;
  const request=voiceRequest=new AbortController();
  try{
-  const bytes=soundFile?await fileBytes(soundFile,id):cacheReady?await deviceBytes(id):await pull(pack.remote[id],request.signal);
+  let bytes;
+  if(soundFile)bytes=await fileBytes(soundFile,id);
+  else if(cacheReady)bytes=await deviceBytes(id).catch(err=>{if(!pack.remote?.[id])throw err});
+  if(!bytes)bytes=await pull(pack.remote[id],request.signal,pack.revision);
   if(ticket!==soundGeneration)return;
   const bank=await unpackVoice(bytes,id);
   if(ticket!==soundGeneration)return;
@@ -920,6 +939,8 @@ function selectArt(k){
  crop.title=facet(k)?.inferred?'按现有动作推定，尚未核实':'播放特写动作';
  refreshSound();
  $('viewOptions').hidden=!pose;
+ $('light').hidden=!facet(k)?.light?.length;
+ $('light').setAttribute('aria-pressed','false');
  photo.style.cssText='';
  if(!pose){backdrop.replaceChildren();return}
  const has=!!r[12]?.bg;
@@ -983,7 +1004,7 @@ async function as64(bytes){
 }
 let codeBundle;
 async function playerText(){
- if(!codeBundle)codeBundle=fetch('single.txt?v=voice5',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
+ if(!codeBundle)codeBundle=fetch('single.txt?v=voice6',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>{
   if(!r.ok)throw Error('offline');return r.text()
  }).catch(e=>{codeBundle=null;throw e});
  return codeBundle;
@@ -1033,9 +1054,11 @@ render();
  const material=Uint8Array.from(atob(raw.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
  if(!crypto.subtle){msg.textContent='请在支持 HTTPS 的系统浏览器中打开。';return}
  let key;
- async function pull(id,signal){
+ async function pull(id,signal,revision=''){
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
-  const path=id==='catalog'?'catalog.bin?v=voice5':'v/'+id[0]+'/'+id+'.bin';
+  if(revision&&(!/^[a-f0-9]{40}$/.test(revision)||id==='catalog'))throw Error('Bad media revision');
+  const base=revision?'https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/'+revision+'/':'';
+  const path=id==='catalog'?'catalog.bin?v=voice6':base+'v/'+id[0]+'/'+id+'.bin';
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});

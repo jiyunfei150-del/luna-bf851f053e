@@ -179,7 +179,10 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #total,.caption small{color:#7b6974}
 #viewer.clean #statusBar{display:none}
 #filters{display:grid;gap:5px;padding:8px 10px;border:1px solid var(--line);border-radius:16px;background:#fffdfc;margin:-3px 0 12px}
-#filters>div{display:flex;align-items:center;gap:5px}
+#filters>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#viewOptions:has(#light:not([hidden])){gap:4px;flex-wrap:wrap}
+#viewOptions:has(#light:not([hidden])) #scenes{max-width:clamp(72px,calc(100vw - 267px),134px)}
+@media(max-width:390px){#viewOptions:has(#light:not([hidden])) button{padding:4px 6px}#filters>div:last-child button{padding:0 3px}}
 #filters>div>span{color:#81737b;font-size:12px;margin:0 5px 0 2px;white-space:nowrap}
 #filters button{font-size:13px;white-space:nowrap;border-radius:11px;min-height:35px;padding:0 13px;color:#594653}
 #filters [aria-pressed=true]{color:#91244b;background:#f7e4e9;font-weight:600}
