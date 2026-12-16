@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';connect-src 'self' blob: https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/;object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data: blob:;base-uri 'none';form-action 'none';worker-src 'self';connect-src 'self' blob: https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/;object-src 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
 <link rel="icon" href="data:,"><title>月影 · 私人图鉴</title>
-<link rel="stylesheet" href="page.css?v=layer9">
+<link rel="stylesheet" href="page.css?v=local10">
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -37,7 +37,7 @@
 <p id="status" role="status">请使用完整的私人链接或扫描专属二维码打开。</p>
 <button class="primary" id="retry" hidden>重新加载</button></main><div id="library" hidden>
 <header><h1><svg><use href="#emblem"></use></svg></h1>
-<div class="utilities"><button id="resume" hidden aria-label="继续上次浏览"><svg><use href="#undo"></use></svg></button><button id="lock" aria-label="锁定图鉴"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>锁定</button></div>
+<div class="utilities"><button id="resume" hidden aria-label="继续上次浏览"><svg><use href="#undo"></use></svg></button><button id="downloadAll"><svg><use href="#download"></use></svg><span>全部下载</span></button><button id="lock" aria-label="锁定图鉴"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>锁定</button></div>
 </header>
 <main>
 <div id="splash">
@@ -88,7 +88,28 @@
  <div id="voiceSamples" aria-label="试听"></div>
  <div><button id="muteVoice">静音</button><button id="forgetVoice">断开</button><button id="closeSound">完成</button></div>
 </dialog>
+<dialog id="bulk" aria-labelledby="bulkTitle">
+ <div class="sheetHead"><h2 id="bulkTitle">全部下载</h2><button class="circle" id="bulkClose" aria-label="收起下载面板"><svg><use href="#close"></use></svg></button></div>
+ <div class="bulkBlock">
+  <h3>整本离线 <small id="offlineSize"></small></h3>
+  <p id="offlineInfo"></p>
+  <p>保存在当前浏览器。下载后用同一浏览器打开原私人链接，断网也能看。清除网站数据会移除离线内容。</p>
+  <progress id="bulkProgress" value="0" max="1"></progress>
+  <p id="bulkState" role="status">请用 Wi-Fi 下载，期间保持此页面打开。</p>
+  <button id="cacheAll" class="bulkPrimary">下载整本图鉴</button>
+  <button id="clearOffline" hidden>移除离线内容</button>
+ </div>
+ <div class="bulkBlock">
+  <h3>保存图片到文件</h3>
+  <p>按分类打包，解压后可直接查看。ZIP 是未加密的原版静图，不含动态、配音和轻装效果。</p>
+  <select id="zipGroup" aria-label="选择图片范围"></select>
+  <progress id="zipProgress" value="0" max="1" hidden></progress>
+  <p id="zipState" role="status"></p>
+  <button id="zipBuild" class="bulkSecondary">准备图片 ZIP</button>
+  <a id="zipSave" class="bulkPrimary" download hidden></a>
+ </div>
+</dialog>
 
-<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=layer9"></script>
+<output id="toast" role="status" hidden></output><script src="inflate.js"></script><script src="library.js?v=local10"></script>
 </body>
 </html>

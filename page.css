@@ -182,6 +182,32 @@ dialog::backdrop{background:#251b2d89;backdrop-filter:blur(4px)}
 #quality:empty{visibility:hidden}
 #lock{display:flex;align-items:center;gap:6px;height:42px;font-size:14px;padding:0 5px}
 #lock svg{width:17px}
+#downloadAll{display:flex;align-items:center;gap:4px;color:var(--red);border-radius:18px;font-size:13px;padding:0 9px;min-height:37px;background:#f7e9ed;white-space:nowrap}
+#downloadAll svg{width:16px;height:16px}
+#downloadAll.working{box-shadow:inset 0 -3px 0 #b25070}
+.utilities{flex:none}
+@media(max-width:450px){#lock{width:33px;font-size:0;gap:0;justify-content:center}#lock svg{width:18px}}
+@media(max-width:380px){#resume{width:31px}#downloadAll{font-size:12px;padding:0 7px}header h1{font-size:20px;gap:5px}header h1 svg{width:29px}}
+@media(max-width:335px){#downloadAll svg{display:none}header h1{font-size:18px;letter-spacing:.02em}}
+#bulk{width:min(94vw,420px);max-width:none;max-height:92dvh;margin:auto;padding:20px;border:0;border-radius:23px;color:var(--ink);background:var(--paper);overflow-y:auto;overscroll-behavior:contain}
+#bulk .sheetHead{margin:0 0 12px}
+#bulk .sheetHead h2{font:700 22px var(--serif)}
+#bulk .bulkBlock{padding:15px;border-radius:18px;background:white;border:1px solid var(--line)}
+#bulk .bulkBlock+.bulkBlock{margin-top:12px}
+#bulk h3{font-size:16px;display:flex;align-items:baseline;justify-content:space-between}
+#bulk small{font-size:13px;color:var(--red);font-weight:500}
+#bulk p{margin:6px 0 0;color:#74616b;font:13px/1.65 system-ui,sans-serif}
+#bulk p:empty{display:none}
+#bulk #offlineInfo{color:#44313a}
+#bulk progress{width:100%;appearance:none;height:6px;display:block;margin:14px auto 7px;accent-color:var(--red);background:#f6e9ee;border-radius:8px;overflow:hidden;border:none}
+#bulk progress::-webkit-progress-bar{background:#f6e9ee}
+#bulk progress::-webkit-progress-value{background:var(--red);border-radius:8px}
+#bulk .bulkBlock :is(button,a,select){width:100%;border-radius:13px;min-height:41px;margin-top:11px;font:inherit;text-align:center}
+#bulk select{color:var(--ink);border:1px solid var(--line);background:#fcfaf9;padding:0 8px}
+#bulk .bulkPrimary{display:flex;align-items:center;justify-content:center;background:var(--red);color:#fff;font-weight:600}
+#bulk .bulkSecondary{color:var(--red);background:#f7e9ed;font-weight:600}
+#bulk .bulkBlock #clearOffline{min-height:30px;font-size:12px;color:#775f69;margin-top:7px}
+#bulk button:disabled{opacity:.54;cursor:default}
 #grid img:not([src]),#photo:not([src]),#heroImg:not([src]),#strip img:not([src]){visibility:hidden}
 #grid img[data-error]{visibility:visible;color:var(--red);font-size:13px}
 #license{font-size:12px;color:#897984;text-align:center;display:block;width:max-content;margin:25px auto 6px}

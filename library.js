@@ -1111,6 +1111,209 @@ downloadButton.onclick=exportSheet;
 share.onclick=async()=>{if(shareFile)try{await navigator.share({files:[shareFile]})}catch(e){if(e.name!=='AbortError')$('downloadNote').textContent='请直接点上方按钮下载图片。'}};
 $('closeDownloads').onclick=()=>sheet.close();sheet.onclose=discardExports;
 
+// Bulk operations only run on an explicit click. The storage cache contains
+// authenticated ciphertext only; no URL fragment, key, or clear media.
+(()=>{
+ const panel=$('bulk'),button=$('cacheAll'),state=$('bulkState'),meter=$('bulkProgress'),clear=$('clearOffline');
+ const cacheName='moon.bf851f053e.media.1',shellName='moon.bf851f053e.shell.10';
+ const shellFiles=['index.html','page.css?v=local10','library.js?v=local10','catalog.bin?v=local10','inflate.js','runtime.js','single.txt?v=voice7','licenses.txt'];
+ const remote=new Set(Object.values(pack.remote||{}));
+ const all=new Set();
+ for(const row of Object.values(rows)){
+  all.add(row[6]);all.add(row[7]);if(row[10])all.add(row[10][0]);
+ }
+ const groups={all:'全部图片',pose:'角色立绘',scene:'剧情与其他',bg:'背景贴图',art:'角色图集'};
+ const choices=Object.fromEntries(Object.keys(groups).map(t=>[t,t==='all'?keys:keys.filter(k=>rows[k][0]===t)]));
+ const zipGroup=$('zipGroup'),zipStart=$('zipBuild'),zipSave=$('zipSave'),zipState=$('zipState'),zipProgress=$('zipProgress');
+ for(const [k,label] of Object.entries(groups))zipGroup.add(new Option(label+' · '+choices[k].length+' 张',k));
+ const list=[...new Set([...all,...remote])],expected=new Set(list);
+ const supported='serviceWorker' in navigator&&'caches' in window&&window.isSecureContext;
+ const size=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':(n/1e6).toFixed(1)+' MB';
+ $('offlineSize').textContent='约 '+size(897000000+Object.values(pack.index).reduce((n,x)=>n+x[1]+28,0));
+ $('offlineInfo').textContent=keys.length+' 张图片 · '+choices.pose.filter(k=>rows[k][10]?.[3]).length+' 套动态立绘 · '+remote.size+' 段配音';
+ const forExport=()=>navigator.storage.getDirectory().then(root=>root.getDirectoryHandle('moon-bf851f053e-export',{create:true}));
+ // Clean only old private scratch files if the previous tab was killed.
+ async function cleanDrafts(){
+  if(!navigator.storage?.getDirectory)return;
+  const dir=await forExport();
+  for await(const [name,handle] of dir.entries()){
+   if(handle.kind!=='file'||!/^photos-[a-f0-9-]{36}\.zip$/.test(name)||name===draft?.name)continue;
+   if(Date.now()-(await handle.getFile()).lastModified>6*3600000)await dir.removeEntry(name);
+  }
+ }
+ meter.max=list.length;
+ let job=null,zipJob=null,readSeq=0;
+ function count(n){
+  meter.value=n;clear.hidden=!n;
+  return n+' / '+list.length+'　'+Math.floor(100*n/list.length)+'%';
+ }
+ const known=async cache=>new Set((await cache.keys()).map(r=>new URL(r.url).pathname.split('/').pop().slice(0,-4)).filter(id=>expected.has(id)));
+ async function inspect(){
+  if(job)return;
+  const seq=++readSeq;
+  if(!supported){button.disabled=true;state.textContent='当前浏览器不支持离线保存。请用系统浏览器，或在下方导出 ZIP。';return}
+  try{
+   const done=await known(await caches.open(cacheName));
+   const shell=await caches.open(shellName);
+   const ready=done.size===list.length&&!!(await navigator.serviceWorker.getRegistration('./'))&&(await Promise.all(shellFiles.map(p=>shell.match(p)))).every(Boolean);
+   if(job||seq!==readSeq)return;
+   const progress=count(done.size);
+   state.textContent=ready?'下载完成 · '+progress:done.size?'已保存 '+progress+'，可继续下载。':'建议使用 Wi-Fi，下载时请保持页面打开。';
+   button.textContent=ready?'检查离线内容':done.size?'继续下载':'下载整本图鉴';
+  }catch{state.textContent='浏览器未允许离线存储，可改用下方 ZIP。'}
+ }
+ $('downloadAll').onclick=()=>{panel.showModal();inspect();cleanDrafts().catch(()=>{})};
+ $('bulkClose').onclick=()=>panel.close();
+ function controls(){
+  button.disabled=!!zipJob||!supported;clear.disabled=!!job||!!zipJob;
+  zipStart.disabled=!!job;zipGroup.disabled=!!zipJob||!!job;
+  $('downloadAll').classList.toggle('working',!!job||!!zipJob);
+ }
+ async function prepareShell(signal){
+  const registration=await navigator.serviceWorker.register('./offline.js',{scope:'./',updateViaCache:'none'});
+  if(!registration.active)await navigator.serviceWorker.ready;
+  const cache=await caches.open(shellName);
+  await cache.addAll(shellFiles.map(p=>new Request(p,{signal,cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})));
+ }
+ async function limited(signal,fn){
+  const ctrl=new AbortController(),cancel=()=>ctrl.abort();
+  const timeout=setTimeout(cancel,45000);
+  signal.addEventListener('abort',cancel,{once:true});
+  try{signal.throwIfAborted();return await fn(ctrl.signal)}
+  finally{signal.removeEventListener('abort',cancel);clearTimeout(timeout)}
+ }
+ async function download(){
+  if(job){job.abort();return}
+  if(zipJob||!supported)return;
+  ++readSeq;const owner=job=new AbortController(),signal=owner.signal;
+  button.textContent='暂停下载';state.textContent='正在检查手机上的离线内容…';controls();
+  let saved=0,reason,wake;
+  try{
+   wake=await navigator.wakeLock?.request('screen').catch(()=>null);
+   const cache=await caches.open(cacheName),done=await known(cache);saved=done.size;count(saved);
+   await limited(signal,prepareShell);
+   const queue=list.filter(id=>!done.has(id));
+   let cursor=0,failures=0;
+   async function worker(){
+    while(!signal.aborted&&cursor<queue.length){
+     const id=queue[cursor++];
+     try{
+      await limited(signal,s=>pull(id,s,remote.has(id)?pack.revision:'',cache));
+      state.textContent=(remote.has(id)?'正在保存配音　':'正在保存图片与动态　')+count(++saved);
+      failures=0;
+     }catch(e){
+      if(signal.aborted)return;
+      if(e.name==='QuotaExceededError'||e.name==='OperationError'||++failures>=4){reason=e;owner.abort();return}
+     }
+    }
+   }
+   await Promise.all(Array.from({length:4},worker));
+   if(reason)throw reason;
+   const actual=await known(cache);saved=actual.size;
+   if(saved!==list.length&&!signal.aborted)throw Error('incomplete');
+   state.textContent=(saved===list.length?'下载完成，断网也能打开。':'已暂停，进度已保留。')+' '+count(saved);
+  }catch(e){
+   state.textContent=(e.name==='QuotaExceededError'?'可用空间不足。':reason||!signal.aborted?'部分文件未下载，请检查网络后继续。':'已暂停。')+' 已保存 '+count(saved);
+  }finally{
+   wake?.release().catch(()=>{});job=null;controls();
+   button.textContent=saved===list.length?'检查离线内容':saved?'继续下载':'重新下载';
+  }
+ }
+ button.onclick=download;
+ clear.onclick=async()=>{
+  if(job||zipJob||!confirm('仅移除本浏览器内下载的离线图鉴？不会删除收藏和已保存的 ZIP。'))return;
+  await Promise.all([caches.delete(cacheName),caches.delete(shellName)]);inspect();
+ };
+ // Write one entry at a time. If the browser lacks a disk-backed stream, cap
+ // each independent ZIP and let the user save it before making the next one.
+ let draft=null,offset=0,part=1,small=false;
+ async function discard(d,delay=0){
+  if(!d)return;
+  const release=async()=>{
+   if(d.url)URL.revokeObjectURL(d.url);
+   if(d.dir)await d.dir.removeEntry(d.name).catch(()=>{});
+  };
+  if(delay)setTimeout(release,delay);else await release();
+ }
+ const safeName=s=>s.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,105);
+ function resetZip(){
+  if(zipJob)return;
+  discard(draft,draft?.clicked?90000:0);draft=null;
+  zipSave.hidden=true;zipSave.removeAttribute('href');zipStart.hidden=false;zipStart.textContent='准备图片 ZIP';
+  zipProgress.hidden=true;zipState.textContent='';offset=0;part=1;small=false;
+ }
+ zipGroup.onchange=resetZip;
+ zipSave.onclick=()=>{if(draft){draft.clicked=true;zipState.textContent=offset?'保存此包后，点「继续打包」处理剩余图片。':'请在浏览器的下载列表中查看保存进度。'}};
+ async function storage(d){
+  if(small||!navigator.storage?.getDirectory)return null;
+  try{
+   d.dir=await forExport();
+   d.name='photos-'+crypto.randomUUID()+'.zip';
+   d.file=await d.dir.getFileHandle(d.name,{create:true});
+   if(!d.file.createWritable)throw Error('no stream');
+   return await d.file.createWritable();
+  }catch{await discard(d);d.dir=null;return null}
+ }
+ zipStart.onclick=async()=>{
+  if(zipJob){zipJob.abort();return}
+  if(job)return;
+  if(draft&&offset&&!draft.clicked){zipState.textContent='请先保存已生成的分包。';return}
+  const ctrl=zipJob=new AbortController(),signal=ctrl.signal;
+  controls();zipStart.textContent='取消打包';zipSave.hidden=true;zipSave.removeAttribute('href');
+  await discard(draft,draft?.clicked?90000:0);draft=null;
+  const d={},kind=zipGroup.value,items=choices[kind],first=offset;
+  let writer,total=0,next=first,finished=false,err;
+  zipProgress.max=items.length;zipProgress.value=first;zipProgress.hidden=false;
+  try{
+   writer=await storage(d);small=!writer;
+   const chunks=[],pending=[];
+   const zip=new fflate.Zip((error,b,final)=>{
+    if(error){err=error;return}
+    pending.push(b);total+=b.length;if(final)finished=true;
+   });
+   async function flush(){
+    if(err)throw err;
+    if(!pending.length)return;
+    const chunk=new Blob(pending.splice(0));
+    if(writer)await writer.write(chunk);else chunks.push(chunk);
+   }
+   while(next<items.length){
+    signal.throwIfAborted();
+    const slice=items.slice(next,next+3);
+    const batch=await Promise.all(slice.map(k=>limited(signal,s=>pull(rows[k][7],s))));
+    for(const [i,k] of slice.entries()){
+     signal.throwIfAborted();
+     const r=rows[k],ext=imageType(batch[i])==='image/png'?'png':'webp';
+     const title=String(next+1).padStart(4,'0')+'_'+safeName(details[k].caption+'_'+r[1])+'.'+ext;
+     const entry=new fflate.ZipPassThrough(groups[r[0]]+'/'+title);
+     zip.add(entry);entry.push(batch[i],true);await flush();
+     zipProgress.value=++next;
+     zipState.textContent=(small?'分包 '+part+' · ':'')+next+' / '+items.length+' 张　'+size(total);
+    }
+    if(small&&total>=48*1024*1024)break;
+   }
+   zip.end();await flush();if(!finished)throw Error('incomplete archive');
+   if(writer){await writer.close();writer=null}
+   signal.throwIfAborted();
+   const file=d.dir?await d.file.getFile():new Blob(chunks,{type:'application/zip'});
+   if(file.size!==total||!total)throw Error('bad archive size');
+   d.url=URL.createObjectURL(file);draft=d;
+   zipSave.href=d.url;zipSave.download=safeName(data.title+'_'+groups[kind])+(first||next<items.length?'_'+part:'')+'.zip';
+   zipSave.textContent='保存 ZIP · '+size(total);zipSave.hidden=false;
+   offset=next<items.length?next:0;
+   zipState.textContent=offset?'本包 '+(next-first)+' 张，剩余 '+(items.length-next)+' 张。':'已打包 '+items.length+' 张。请点下方按钮保存。';
+   if(offset)part++;
+   zipStart.hidden=!offset;
+  }catch(e){
+   ctrl.abort();if(writer)await writer.abort().catch(()=>{});await discard(d);
+   if(e.name==='QuotaExceededError')small=true;
+   zipState.textContent=e.name==='QuotaExceededError'?'空间不足，请重试分包下载。':e.name==='AbortError'?'打包已取消。':'打包中断，请检查网络和剩余空间后重试。';
+  }finally{zipJob=null;controls();zipStart.textContent=offset?'继续打包':'准备图片 ZIP'}
+ };
+ panel.addEventListener('close',()=>{if(draft?.clicked&&!offset)resetZip()});
+ window.addEventListener('pagehide',()=>{job?.abort();zipJob?.abort();if(!draft?.clicked)resetZip()});
+})();
+
 render();
 }
 'use strict';
@@ -1122,18 +1325,31 @@ render();
  const material=Uint8Array.from(atob(raw.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
  if(!crypto.subtle){msg.textContent='请在支持 HTTPS 的系统浏览器中打开。';return}
  let key;
- async function pull(id,signal,revision=''){
+ const mediaCache='moon.bf851f053e.media.1';
+ const assetPath=id=>'v/'+id[0]+'/'+id+'.bin';
+ async function pull(id,signal,revision='',store=null){
   if(!/^(catalog|[a-f0-9]{28})$/.test(id))throw Error('Bad id');
   if(revision&&(!/^[a-f0-9]{40}$/.test(revision)||id==='catalog'))throw Error('Bad media revision');
   const base=revision?'https://raw.githubusercontent.com/jiyunfei150-del/luna-bf851f053e/'+revision+'/':'';
-  const path=id==='catalog'?'catalog.bin?v=layer9':base+'v/'+id[0]+'/'+id+'.bin';
+  const path=id==='catalog'?'catalog.bin?v=local10':base+assetPath(id);
+  const decode=b=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:te.encode(id)},key,b.subarray(12));
+  if(id!=='catalog'&&!store&&'caches' in window){
+   try{
+    const hit=await caches.match(assetPath(id),{cacheName:mediaCache});
+    if(hit)return new Uint8Array(await decode(new Uint8Array(await hit.arrayBuffer())));
+   }catch(e){
+    if(e.name==='OperationError')await (await caches.open(mediaCache)).delete(assetPath(id));
+   }
+  }
   for(let n=0;n<2;n++){
    try{
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal,cache:n?'reload':'default'});
     if(!res.ok)throw Error('Unavailable');
     const b=new Uint8Array(await res.arrayBuffer());
-    return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:te.encode(id)},key,b.subarray(12)));
-   }catch(e){if(signal?.aborted||e.name==='OperationError'||n)throw e}
+    const bytes=new Uint8Array(await decode(b));
+    if(store)await store.put(assetPath(id),new Response(b));
+    return bytes;
+   }catch(e){if(signal?.aborted||['OperationError','QuotaExceededError'].includes(e.name)||n)throw e}
   }
  }
  try{
