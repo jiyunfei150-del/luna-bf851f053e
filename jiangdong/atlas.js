@@ -66,7 +66,7 @@ async function start(data,bytesOf){
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===170||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===171||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -90,7 +90,7 @@ async function start(data,bytesOf){
   }
   $(root).append(line);
  }
- options('pills','kind','衣装',['全部','本期上新','共浴','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
+ options('pills','kind','衣装',['全部','本期上新','私藏','动图','别稿','共浴','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
  options('pills','type','稀有度',['不限','传说','史诗','稀有','普通']);
  for(const [k,label] of [['country','名册'],['hull','身份']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
  function refreshSheet(){
@@ -111,8 +111,8 @@ async function start(data,bytesOf){
  $('description').textContent=game+' · '+ships.length+' 位角色，'+all.length+' 幅立绘。';
  const stars=ships.filter(s=>s.outfits.some(o=>o.featured)),best=s=>s.outfits.find(o=>o.featured);
  function feature(i){
-  featured=i;const s=stars[i];display($('cover'),best(s),true);$('cover').style.objectPosition=['25% 11%','48% 15%','50% 8%','50% 8%'][i];
-  $('heroName').textContent=s.name;$('flag').textContent='卷三　·　温泉绘卷';
+  featured=i;const s=stars[i];display($('cover'),best(s),true);$('cover').style.objectPosition=['50% 15%','25% 11%','48% 15%','50% 8%','50% 8%'][i];
+  $('heroName').textContent=s.name;$('flag').textContent=s.name==='苏鸢'?'卷四　·　星鸢别册':'卷三　·　温泉绘卷';
   $('heroSub').textContent=best(s).name;
   [...$('dots').children].forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));
  }
@@ -183,14 +183,14 @@ async function start(data,bytesOf){
   recent=[o,...recent.filter(v=>v!==o)].slice(0,120);save('recent',recent);
   if(tab==='recent')dirty=true;
   $('title').textContent=s.name+' · '+names(o);
-  $('sub').textContent=[s.rarity,s.hull,o.kind,o.width+' × '+o.height].join(' · ');
+  $('sub').textContent=[s.rarity,s.hull,o.kind,o.kind==='动图'?'8 秒循环':o.width+' × '+o.height].join(' · ');
   $('position').textContent=(pos+1)+' / '+seq.length;
   $('prev').disabled=$('next').disabled=seq.length<2;mark($('like'),o);
   $('original').removeAttribute('href');
   const dl=$('save');dl.hidden=false;dl.disabled=true;dl.textContent='下载';
   dl.onclick=async()=>{const a=el('a');a.href=await resource(o.pic);a.download=s.name+'-'+o.name+'.webp';a.click()};
   const img=new Image();img.id='art';img.draggable=false;img.fetchPriority='high';
-  $('art').replaceWith(img);$('notice').hidden=false;$('notice').textContent='正在打开静图…';
+  $('art').replaceWith(img);$('notice').hidden=false;$('notice').textContent=o.kind==='动图'?'正在打开 8 秒动画…':'正在打开静图…';
   display(img,o,false,(ok,url)=>{
    if(!img.isConnected)return;
    $('notice').hidden=ok;
@@ -289,8 +289,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-170-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=170','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
+ const name='jiangdong-171-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=171','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
