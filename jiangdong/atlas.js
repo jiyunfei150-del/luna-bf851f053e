@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file+'?rev=171c',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file+'?rev=172',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -31,7 +31,7 @@ async function start(data,bytesOf){
   s.text=norm([s.name,s.alias,s.country,s.hull,s.rarity,s.place].join(' '));
   for(const o of s.outfits){
    o.text=norm([o.kind,o.name,o.scene,'立绘',o.kind==='邀约'?'好感度 二级':o.kind==='晚装'?'三级':o.kind==='卸甲'?'四级':''].join(' '));
-   all.push(o);byId.set(o.id,o);owners.set(o.id,s);
+   all.push(o);byId.set(o.id,o);for(const legacy of o.aliases||[])byId.set(legacy,o);owners.set(o.id,s);
   }
  }
  const owner=o=>owners.get(o.id),names=o=>o.name;
@@ -60,13 +60,13 @@ async function start(data,bytesOf){
  setupDownloads(data,all,owner,bytesOf);
  const read=k=>{try{return JSON.parse(localStorage.getItem('jiangdong.163.'+k)||'[]').map(id=>byId.get(id)).filter(Boolean)}catch{return[]}};
  const save=(k,items)=>{try{localStorage.setItem('jiangdong.163.'+k,JSON.stringify(items.map(o=>o.id)))}catch{}};
- const likes=new Set(read('likes'));let recent=read('recent');
+ const likes=new Set(read('likes'));let recent=[...new Set(read('recent'))];
  const blank=()=>({kind:'全部',type:'不限',country:'全部',hull:'全部'});
  let filters=blank(),edit,tab='ships',faces=[],flat=[],count=0,seq=[],pos=0,featured=0,dirty=false,limit=24;
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===171||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===172||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -195,7 +195,7 @@ async function start(data,bytesOf){
    if(!img.isConnected)return;
    $('notice').hidden=ok;
    if(ok){$('original').href=url;dl.disabled=false;
-    if(o.kind==='近景'&&current===o&&zoom===1){zoom=1.28;y=stage.clientHeight*.11;transform()}
+    if(o.kind==='近景'&&o.edition!==172&&current===o&&zoom===1){zoom=1.28;y=stage.clientHeight*.11;transform()}
    }
    else $('notice').textContent='读取失败，请检查网络并重新打开。';
   });
@@ -290,8 +290,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-171c-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=171c','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=171c':f);
+ const name='jiangdong-172-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=172','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=172':f);
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
