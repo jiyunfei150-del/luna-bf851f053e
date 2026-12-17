@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file,{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -66,7 +66,7 @@ async function start(data,bytesOf){
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===166||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -90,7 +90,7 @@ async function start(data,bytesOf){
   }
   $(root).append(line);
  }
- options('pills','kind','衣装',['全部','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井']);
+ options('pills','kind','衣装',['全部','本期上新','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
  options('pills','type','稀有度',['不限','传说','史诗','稀有','普通']);
  for(const [k,label] of [['country','名册'],['hull','身份']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
  function refreshSheet(){
@@ -112,7 +112,7 @@ async function start(data,bytesOf){
  const stars=ships.filter(s=>s.outfits.some(o=>o.featured)),best=s=>s.outfits.find(o=>o.featured);
  function feature(i){
   featured=i;const s=stars[i];display($('cover'),best(s),true);$('cover').style.objectPosition=['25% 11%','48% 15%','50% 8%','50% 8%'][i];
-  $('heroName').textContent=s.name;$('flag').textContent='卷一　·　潮生江东';
+  $('heroName').textContent=s.name;$('flag').textContent='卷二　·　朝堂随侍';
   $('heroSub').textContent=best(s).name;
   [...$('dots').children].forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));
  }
@@ -174,7 +174,7 @@ async function start(data,bytesOf){
  function step(n){if(seq.length>1){pos=(pos+n+seq.length)%seq.length;show()}}
  const zoomIn=el('button','全屏'),zoomOut=el('button','退出全屏');zoomOut.id='unfocus';
  viewer.querySelector('.links').append(zoomIn);viewer.append(zoomOut);
- zoomIn.onclick=()=>{resetView();viewer.classList.add('focus')};
+ zoomIn.onclick=()=>{resetView();viewer.classList.add('focus');if(current?.kind==='近景'){zoom=1.28;y=stage.clientHeight*.11;transform()}};
  zoomOut.onclick=()=>{resetView();viewer.classList.remove('focus')};
  let current=null;
  function show(o=seq[pos]){
@@ -194,7 +194,9 @@ async function start(data,bytesOf){
   display(img,o,false,(ok,url)=>{
    if(!img.isConnected)return;
    $('notice').hidden=ok;
-   if(ok){$('original').href=url;dl.disabled=false;}
+   if(ok){$('original').href=url;dl.disabled=false;
+    if(o.kind==='近景'&&current===o&&zoom===1){zoom=1.28;y=stage.clientHeight*.11;transform()}
+   }
    else $('notice').textContent='读取失败，请检查网络并重新打开。';
   });
   const strip=$('strip');for(const old of strip.querySelectorAll('img'))lazy.unobserve(old);strip.replaceChildren();
@@ -287,11 +289,11 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-163-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=html1','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
+ const name='jiangdong-166-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=166','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
- $('offlineInfo').textContent='28 位角色 · 101 幅高清图和缩略图，约 '+readable(data.size);
+ $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
  $('zipInfo').textContent='按角色分文件夹，约 '+readable(all.reduce((n,o)=>n+o.size,0));
  const worker='serviceWorker' in navigator&&location.protocol!=='file:'?navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>null):Promise.resolve(null);
  const disable=flag=>{busy=flag;for(const id of ['cacheAll','forget','zipBuild','htmlBuild'])$(id).disabled=flag};
@@ -347,7 +349,7 @@ function setupDownloads(data,all,owner,bytesOf){
      const html=new Blob([before,'{',...items,'}',after],{type:'text/html;charset=utf-8'});
      htmlUrl=URL.createObjectURL(html);htmlSave.href=htmlUrl;
      htmlButton.textContent='保存 HTML 到设备';
-     htmlState.textContent='已就绪 · 101 幅 · '+readable(html.size)+'。若浏览器没有自动下载，请点上方保存。';
+     htmlState.textContent='已就绪 · '+all.length+' 幅 · '+readable(html.size)+'。若浏览器没有自动下载，请点上方保存。';
      htmlSave.click();
    }catch{
      htmlButton.textContent='重试下载 HTML';
