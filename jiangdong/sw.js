@@ -1,5 +1,5 @@
 'use strict';
-const name='jiangdong-167-v2';
+const name='jiangdong-168-v1';
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{

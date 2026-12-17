@@ -289,8 +289,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-167-v2';
- const files=['./','index.html','atlas.css','atlas.js?v=167b','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
+ const name='jiangdong-168-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=168a','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])];
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
