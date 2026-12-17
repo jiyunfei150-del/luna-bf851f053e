@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file+'?rev=172',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file+'?rev=173',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -66,7 +66,7 @@ async function start(data,bytesOf){
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===172||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===173||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -195,7 +195,7 @@ async function start(data,bytesOf){
    if(!img.isConnected)return;
    $('notice').hidden=ok;
    if(ok){$('original').href=url;dl.disabled=false;
-    if(o.kind==='近景'&&o.edition!==172&&current===o&&zoom===1){zoom=1.28;y=stage.clientHeight*.11;transform()}
+    if(o.kind==='近景'&&(o.edition||0)<172&&current===o&&zoom===1){zoom=1.28;y=stage.clientHeight*.11;transform()}
    }
    else $('notice').textContent='读取失败，请检查网络并重新打开。';
   });
@@ -290,8 +290,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-172-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=172','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=172':f);
+ const name='jiangdong-173-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=173','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=173':f);
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
