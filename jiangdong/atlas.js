@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file+'?rev=121805',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file+'?rev=121806',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -39,7 +39,7 @@ async function start(data,bytesOf){
  async function resource(file){
   if(urls.has(file))return urls.get(file);
   if(!tasks.has(file))tasks.set(file,bytesOf(file).then(raw=>{
-    const url=URL.createObjectURL(new Blob([raw],{type:'image/webp'}));urls.set(file,url);return url;
+    const url=URL.createObjectURL(new Blob([raw],{type:new Uint8Array(raw)[0]===137?'image/png':'image/webp'}));urls.set(file,url);return url;
   }).finally(()=>tasks.delete(file)));
   return tasks.get(file);
  }
@@ -66,7 +66,7 @@ async function start(data,bytesOf){
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===1218||f.kind==='侧身引蝶'&&(o.id===488||o.scene?.startsWith('侧身引蝶'))||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===121806||f.kind==='侧身引蝶'&&(o.id===488||o.scene?.startsWith('侧身引蝶'))||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -188,7 +188,7 @@ async function start(data,bytesOf){
   $('prev').disabled=$('next').disabled=seq.length<2;mark($('like'),o);
   $('original').removeAttribute('href');
   const dl=$('save');dl.hidden=false;dl.disabled=true;dl.textContent='下载';
-  dl.onclick=async()=>{const a=el('a');a.href=await resource(o.pic);a.download=s.name+'-'+o.name+'.webp';a.click()};
+  dl.onclick=async()=>{const a=el('a');a.href=await resource(o.pic);a.download=s.name+'-'+o.name+(o.format==='png'?'.png':'.webp');a.click()};
   const img=new Image();img.id='art';img.draggable=false;img.fetchPriority='high';
   $('art').replaceWith(img);$('notice').hidden=false;$('notice').textContent=o.kind==='动图'?'正在打开 8 秒动画…':'正在打开静图…';
   display(img,o,false,(ok,url)=>{
@@ -284,6 +284,7 @@ async function start(data,bytesOf){
  stage.onpointercancel=()=>{points.clear();startPoint=pinch=null};
  if(new URLSearchParams(location.search).get('album')==='butterflies'){tab='all';filters.kind='侧身引蝶'}
  if(new URLSearchParams(location.search).get('album')==='suyuan'){tab='all';search.value='苏鸢'}
+ if(new URLSearchParams(location.search).get('album')==='new179'){tab='all';filters.kind='本期上新'}
  if(new URLSearchParams(location.search).get('album')==='springyuan'){tab='all';search.value='苏鸢 春庭'}
  render();
 }
@@ -292,8 +293,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-121805-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=121805','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121805':f);
+ const name='jiangdong-121806-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=121806','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121806':f);
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
@@ -342,14 +343,14 @@ function setupDownloads(data,all,owner,bytesOf){
      const worker=async()=>{
        while(next<files.length){
          const i=next++,f=files[i],b=new Uint8Array(await bytesOf(f));
-         const piece=(i?',':'')+JSON.stringify(f)+':"'+b64(b)+'"';
+         const piece='<script>raw['+JSON.stringify(f)+']=\"'+b64(b)+'\";<\/script>';
          items[i]=new Blob([piece]);
          htmlState.textContent='正在打包 '+Math.floor(++finished/2)+' / '+all.length+' 幅高清图';
        }
      };
      const outcomes=await Promise.allSettled([worker(),worker(),worker(),worker()]);
      if(outcomes.some(r=>r.status!=='fulfilled'))throw Error('unavailable');
-     const html=new Blob([before,'{',...items,'}',after],{type:'text/html;charset=utf-8'});
+     const html=new Blob([before,...items,after],{type:'text/html;charset=utf-8'});
      htmlUrl=URL.createObjectURL(html);htmlSave.href=htmlUrl;
      htmlButton.textContent='保存 HTML 到设备';
      htmlState.textContent='已就绪 · '+all.length+' 幅 · '+readable(html.size)+'。若浏览器没有自动下载，请点上方保存。';
@@ -373,7 +374,7 @@ function setupDownloads(data,all,owner,bytesOf){
    const parts=[],headers=[],encoder=new TextEncoder();let offset=0,count=0,cd=0;
    for(const o of all){
     $('zipState').textContent='准备高清图 '+(++count)+' / '+all.length;
-    const b=new Uint8Array(await bytesOf(o.pic)),file=encoder.encode(owner(o).name+'/'+String(o.id).padStart(3,'0')+'-'+o.name+'.webp');
+    const b=new Uint8Array(await bytesOf(o.pic)),file=encoder.encode(owner(o).name+'/'+String(o.id).padStart(3,'0')+'-'+o.name+(o.format==='png'?'.png':'.webp'));
     const common=[u(20),u(2048),u(0),u(0),u(0x5d91),d(crc(b)),d(b.length),d(b.length),u(file.length),u(0)];
     const head=pack(d(0x04034b50),...common),catalog=pack(d(0x02014b50),u(20),...common,u(0),u(0),u(0),d(0),d(offset));
     parts.push(head,file,b);headers.push(catalog,file);cd+=catalog.length+file.length;offset+=head.length+file.length+b.length;
