@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file+'?rev=121807',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file+'?rev=121808',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -90,7 +90,7 @@ async function start(data,bytesOf){
   }
   $(root).append(line);
  }
- options('pills','kind','衣装',['全部','试装','本期上新','侧身引蝶','动图','共浴','晚服','私服','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
+ options('pills','kind','衣装',['全部','私藏','试装','本期上新','侧身引蝶','动图','共浴','晚服','私服','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
  options('pills','type','稀有度',['不限','传说','史诗','稀有','普通']);
  for(const [k,label] of [['country','名册'],['hull','身份']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
  function refreshSheet(){
@@ -284,6 +284,7 @@ async function start(data,bytesOf){
  stage.onpointercancel=()=>{points.clear();startPoint=pinch=null};
  if(new URLSearchParams(location.search).get('album')==='butterflies'){tab='all';filters.kind='侧身引蝶'}
  if(new URLSearchParams(location.search).get('album')==='suyuan'){tab='all';search.value='苏鸢'}
+ if(new URLSearchParams(location.search).get('album')==='jade1218'){tab='all';filters.kind='私藏'}
  if(new URLSearchParams(location.search).get('album')==='try1218'){tab='all';filters.kind='试装'}
  if(new URLSearchParams(location.search).get('album')==='new179'){tab='all';filters.kind='本期上新'}
  if(new URLSearchParams(location.search).get('album')==='springyuan'){tab='all';search.value='苏鸢 春庭'}
@@ -294,8 +295,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-121807-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=121807','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121807':f);
+ const name='jiangdong-121808-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=121808','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121808':f);
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
