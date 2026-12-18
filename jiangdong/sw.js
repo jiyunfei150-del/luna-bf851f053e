@@ -1,5 +1,5 @@
 'use strict';
-const name='jiangdong-1218-v1';
+const name='jiangdong-121803-v1';
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(/^jiangdong-\d+-v\d+$/.test(k)&&k!==name)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{

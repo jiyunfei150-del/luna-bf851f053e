@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file+'?rev=1218',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file+'?rev=121803',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -66,7 +66,7 @@ async function start(data,bytesOf){
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===1218||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===1218||f.kind==='侧身引蝶'&&(o.id===488||o.scene?.startsWith('侧身引蝶'))||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -90,7 +90,7 @@ async function start(data,bytesOf){
   }
   $(root).append(line);
  }
- options('pills','kind','衣装',['全部','本期上新','动图','共浴','晚服','私服','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
+ options('pills','kind','衣装',['全部','本期上新','侧身引蝶','动图','共浴','晚服','私服','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
  options('pills','type','稀有度',['不限','传说','史诗','稀有','普通']);
  for(const [k,label] of [['country','名册'],['hull','身份']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
  function refreshSheet(){
@@ -282,6 +282,7 @@ async function start(data,bytesOf){
   }
  };
  stage.onpointercancel=()=>{points.clear();startPoint=pinch=null};
+ if(new URLSearchParams(location.search).get('album')==='butterflies'){tab='all';filters.kind='侧身引蝶'}
  if(new URLSearchParams(location.search).get('album')==='suyuan'){tab='all';search.value='苏鸢'}
  render();
 }
@@ -290,8 +291,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-1218-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=1218','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=1218':f);
+ const name='jiangdong-121803-v1';
+ const files=['./','index.html','atlas.css','atlas.js?v=121803','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121803':f);
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);
