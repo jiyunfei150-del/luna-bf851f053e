@@ -1,7 +1,7 @@
 'use strict';
-const name='jiangdong-174-v1';
+const name='jiangdong-1218-v1';
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(/^jiangdong-\d+-v\d+$/.test(k)&&k!==name)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{
  const url=new URL(e.request.url);url.hash='';
  if(e.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return;
