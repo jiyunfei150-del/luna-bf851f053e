@@ -10,7 +10,7 @@ async function unlock(){
   const bytes=Uint8Array.from(atob(fhash.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);bytes.fill(0);
   const bytesOf=async file=>{
-   const res=await fetch(file+'?rev=121808',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+   const res=await fetch(file+'?rev=121809',{cache:'no-cache',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok)throw Error('unavailable');
    const b=new Uint8Array(await res.arrayBuffer()),additionalData=new TextEncoder().encode('jd163/'+file);
    return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData},key,b.subarray(12));
@@ -61,12 +61,15 @@ async function start(data,bytesOf){
  const read=k=>{try{return JSON.parse(localStorage.getItem('jiangdong.163.'+k)||'[]').map(id=>byId.get(id)).filter(Boolean)}catch{return[]}};
  const save=(k,items)=>{try{localStorage.setItem('jiangdong.163.'+k,JSON.stringify(items.map(o=>o.id)))}catch{}};
  const likes=new Set(read('likes'));let recent=[...new Set(read('recent'))];
- const blank=()=>({kind:'全部',type:'不限',country:'全部',hull:'全部'});
+ const blank=()=>({group:'全部',kind:'全部',type:'不限',country:'全部',hull:'全部'});
  let filters=blank(),edit,tab='ships',faces=[],flat=[],count=0,seq=[],pos=0,featured=0,dirty=false,limit=24;
  const tabs={ships:'角色图鉴',all:'全部立绘',saved:'我的收藏',recent:'最近浏览'};
+ const collections=['全部','衣装','皮肤','共浴','近景','私藏'];
+ const shelf=o=>['试装','私藏'].includes(o.kind)?'私藏':['皮肤','动图','姿势'].includes(o.kind)?'皮肤':['共浴','近景'].includes(o.kind)?o.kind:'衣装';
+ const detail=(o,k)=>k==='全部'||(k==='本期上新'?o.edition===121806:k==='侧身引蝶'?o.id===488||o.scene?.startsWith('侧身引蝶'):o.kind===k);
  const pick=(o,f)=>{
   const s=owner(o);
-  return (f.kind==='全部'||f.kind==='本期上新'&&o.edition===121806||f.kind==='侧身引蝶'&&(o.id===488||o.scene?.startsWith('侧身引蝶'))||o.kind===f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
+  return (f.group==='全部'||shelf(o)===f.group)&&detail(o,f.kind)&&(f.type==='不限'||s.rarity===f.type)&&
    (f.country==='全部'||s.country===f.country)&&(f.hull==='全部'||s.hull===f.hull);
  };
  const source=()=>tab==='saved'?[...likes].reverse():tab==='recent'?recent:ships.flatMap(s=>s.outfits);
@@ -84,20 +87,29 @@ async function start(data,bytesOf){
    b.onclick=()=>{
     const f=root==='pills'?filters:edit;
     f[k]=v===f[k]?values[0]:v;
-    if(root==='pills')render();else refreshSheet();
+    if(root==='pills'){f.kind='全部';render()}else refreshSheet();
    };
    line.append(b);
   }
   $(root).append(line);
  }
- options('pills','kind','衣装',['全部','私藏','试装','本期上新','侧身引蝶','动图','共浴','晚服','私服','随侍','常服','邀约','晚装','卸甲','夜纱','皮肤','姿势','近景','市井','军营']);
- options('pills','type','稀有度',['不限','传说','史诗','稀有','普通']);
- for(const [k,label] of [['country','名册'],['hull','身份']])options('selects',k,label,['全部',...new Set(ships.map(s=>s[k]))]);
+ options('pills','group','图集',collections);
+ options('selects','type','稀有度',['不限',...new Set(ships.map(s=>s.rarity))]);
+ options('selects','country','名册',['全部',...new Set(ships.map(s=>s.country))]);
+ function dropdown(k,title,values){
+  const line=el('label',title,'select-line'),select=el('select');
+  select.id='by-'+k;select.setAttribute('aria-label',title);
+  for(const v of values)select.add(new Option(v==='本期上新'?'九套焕新':v==='私藏'?'最新私藏':v,v));
+  select.onchange=()=>{edit[k]=select.value;if(k==='kind'&&edit.kind!=='全部')edit.group='全部';refreshSheet()};
+  line.append(select);$('selects').append(line);
+ }
+ dropdown('kind','细分专题',['全部','私藏','试装','本期上新','侧身引蝶',...new Set(all.map(o=>o.kind).filter(v=>v!=='试装'&&v!=='私藏'))]);
+ dropdown('hull','角色身份',['全部',...new Set(ships.map(s=>s.hull))]);
  function refreshSheet(){
-  marks($('selects'),edit);$('apply').textContent='查看 '+matches(edit).length+' 幅立绘';
+  $('by-kind').value=edit.kind;$('by-hull').value=edit.hull;marks($('selects'),edit);$('apply').textContent='查看 '+matches(edit).length+' 幅立绘';
  }
  $('refine').onclick=()=>{edit={...filters};refreshSheet();$('filters').showModal()};
- $('resetMore').onclick=()=>{edit={...edit,country:'全部',hull:'全部'};refreshSheet()};
+ $('resetMore').onclick=()=>{edit=blank();refreshSheet()};
  $('apply').onclick=e=>{e.preventDefault();filters=edit;$('filters').close();render()};
  $('filters').onclick=e=>{if(e.target===$('filters'))$('filters').close()};
  function go(t){tab=t;filters=blank();search.value='';render();window.scrollTo(0,0)}
@@ -109,10 +121,17 @@ async function start(data,bytesOf){
  $('closeVault').onclick=()=>location.replace(location.pathname);
  $('about').onclick=()=>$('credits').showModal();$('dismiss').onclick=()=>$('credits').close();
  $('description').textContent=game+' · '+ships.length+' 位角色，'+all.length+' 幅立绘。';
- const stars=ships.filter(s=>s.outfits.some(o=>o.featured)),best=s=>s.outfits.find(o=>o.featured);
+ const first=byId.get(358),lead=owner(first);
+ const stars=[lead,...ships.filter(s=>s!==lead&&s.outfits.some(o=>o.featured))],best=s=>s===lead?first:s.outfits.find(o=>o.featured);
  function feature(i){
-  featured=i;const s=stars[i];display($('cover'),best(s),true);$('cover').style.objectPosition=['50% 15%','25% 11%','48% 15%','50% 8%','50% 8%'][i];
-  $('heroName').textContent=s.name;$('flag').textContent='江东绮影　·　'+best(s).kind;
+  featured=i;const s=stars[i];const cover=$('cover'),look=best(s);
+  cover.style.objectPosition=['50% 26%','50% 15%','48% 15%','50% 8%','50% 8%'][i];
+  display(cover,look,true,ok=>{
+   if(ok&&look===first&&featured===i&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData){
+    resource(look.pic).then(url=>{const next=new Image();next.onload=()=>{if(featured===i&&cover.dataset.for===look.thumb){cover.onload=null;cover.src=url}};next.src=url}).catch(()=>{});
+   }
+  });
+  $('heroName').textContent=s.name;$('flag').textContent=s===lead?'传说　·　动态皮肤':'江东绮影　·　'+best(s).kind;
   $('heroSub').textContent=best(s).name;
   [...$('dots').children].forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));
  }
@@ -120,7 +139,7 @@ async function start(data,bytesOf){
  $('hero').onclick=()=>{const a=stars[featured].outfits;open(best(stars[featured]),a)};
  feature(0);
  function render(keep=0){
-  const f=filters,more=[f.country,f.hull].filter(x=>x!=='全部'),active=more.length>0||f.type!=='不限'||f.kind!=='全部'||!!search.value.trim();
+  const f=filters,more=[f.kind==='本期上新'?'九套焕新':f.kind==='私藏'?'最新私藏':f.kind,f.type,f.country,f.hull].filter(x=>x!=='全部'&&x!=='不限'),active=more.length>0||f.group!=='全部'||!!search.value.trim();
   $('feature').hidden=tab!=='ships'||active;
 
   for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-current',String(b.dataset.tab===tab));
@@ -132,7 +151,7 @@ async function start(data,bytesOf){
   if(tab==='ships'){
    const map=new Map();
    for(const o of flat){const k=owner(o).id;if(!map.has(k))map.set(k,[]);map.get(k).push(o)}
-   faces=[...map.values()];
+   faces=[...map.values()];if(!active)faces.sort((a,b)=>Number(owner(b[0])===lead)-Number(owner(a[0])===lead));
   }else faces=flat.map(o=>[o]);
   $('count').textContent=(tab==='ships'?faces.length+' 位 · ':'')+flat.length.toLocaleString()+' 幅';
   $('mix').disabled=!flat.length;$('empty').hidden=!!flat.length;
@@ -151,7 +170,7 @@ async function start(data,bytesOf){
  function add(n){
   limit=Math.min(faces.length,count+n);
   for(;count<limit;count++){
-   const list=faces[count],o=list[0],s=owner(o),group=tab==='ships',entry=el('article'),b=el('button',null,'card'),tile=el('span',null,'tile'),img=new Image();
+   const list=faces[count],group=tab==='ships',o=group&&list.includes(first)?first:list[0],s=owner(o),entry=el('article'),b=el('button',null,'card'),tile=el('span',null,'tile'),img=new Image();
    tile.append(img);img.className=group?'cardshot':'fit';
    display(img,o,true,ok=>{if(!ok)tile.append(el('small','点击重试'))});
    tile.append(el('em',group?s.rarity:o.kind));
@@ -282,10 +301,10 @@ async function start(data,bytesOf){
   }
  };
  stage.onpointercancel=()=>{points.clear();startPoint=pinch=null};
- if(new URLSearchParams(location.search).get('album')==='butterflies'){tab='all';filters.kind='侧身引蝶'}
+ if(new URLSearchParams(location.search).get('album')==='butterflies'){tab='all';filters.group='共浴';filters.kind='侧身引蝶'}
  if(new URLSearchParams(location.search).get('album')==='suyuan'){tab='all';search.value='苏鸢'}
- if(new URLSearchParams(location.search).get('album')==='jade1218'){tab='all';filters.kind='私藏'}
- if(new URLSearchParams(location.search).get('album')==='try1218'){tab='all';filters.kind='试装'}
+ if(new URLSearchParams(location.search).get('album')==='jade1218'){tab='all';filters.group='私藏';filters.kind='私藏'}
+ if(new URLSearchParams(location.search).get('album')==='try1218'){tab='all';filters.group='私藏';filters.kind='试装'}
  if(new URLSearchParams(location.search).get('album')==='new179'){tab='all';filters.kind='本期上新'}
  if(new URLSearchParams(location.search).get('album')==='springyuan'){tab='all';search.value='苏鸢 春庭'}
  render();
@@ -295,8 +314,8 @@ unlock();
 
 // Plain ZIP export is generated only on the reader's device.
 function setupDownloads(data,all,owner,bytesOf){
- const name='jiangdong-121808-v1';
- const files=['./','index.html','atlas.css','atlas.js?v=121808','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121808':f);
+ const name='jiangdong-121809-v1';
+ const files=['./','index.html','atlas.css?v=121809','atlas.js?v=121809','shelf.bin','folio.bin',...all.flatMap(o=>[o.pic,o.thumb])].map(f=>f.endsWith('.bin')?f+'?rev=121809':f);
  let busy=false,last;
  const readable=n=>(n/1048576).toFixed(1)+' MB';
  $('offlineInfo').textContent=data.ships.length+' 位角色 · '+all.length+' 幅高清图和缩略图，约 '+readable(data.size);

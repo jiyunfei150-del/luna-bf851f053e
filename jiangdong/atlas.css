@@ -149,3 +149,17 @@ header h1{white-space:nowrap}.panelTitle,.pair,.versions{display:flex;align-item
 @media(min-width:820px){#cover{left:28%;width:72%;object-position:center 14%}#heroName{font-size:3.2rem}#feature .copy{left:7%}}
 @media(max-width:500px){#heroSub{font-size:.78rem}#cover{left:30%;width:70%;object-position:40% 14%}#heroName{font-size:2.08rem}#app header h1{font-size:1.16rem}}
 @media(max-width:360px){#app header h1{font-size:1rem}#downloadAll{font-size:.74rem}#app header{gap:3px}.brand{width:22px}}
+
+/* One row of collection shortcuts, with secondary filters in the existing dialog. */
+#pills{display:block}
+#pills .row:first-child{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;width:100%;overflow:visible;border:1px solid #ecdee4;border-radius:16px;padding:4px;background:#fff8fb}
+#pills .row:first-child>span{display:none}
+#pills .row:first-child button{font-size:clamp(13px,3.85vw,16px);font-weight:550;min-height:38px;border-radius:12px;white-space:nowrap;padding:0;min-width:0}
+#pills .row:first-child button[aria-pressed=true]{box-shadow:0 3px 8px #73395222}
+#filters .select-line{display:grid;grid-template-columns:4em minmax(0,1fr);text-align:left;gap:10px;margin:13px 0;color:var(--muted);font-size:.9rem}
+#filters select{border-radius:10px;width:100%;height:42px;font:inherit;color:var(--navy);padding:0 8px;background:#fff9fb;border:1px solid var(--line)}
+#filters .row{justify-content:start;gap:3px}#filters .row button{flex:1;min-width:0;padding:0 3px}
+#filters .foot{position:sticky;bottom:-22px;padding-bottom:10px;background:white}
+#heading{white-space:nowrap;text-overflow:ellipsis;min-width:0;overflow:hidden}
+#count,#reset{flex-shrink:0}
+@media(min-width:820px){#pills .row:first-child button{min-height:41px}}
